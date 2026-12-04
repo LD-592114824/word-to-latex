@@ -1,0 +1,134 @@
+% !TeX encoding = UTF-8
+\chapter{复现实验设计与结果分析}
+
+\section{复现代码结构}
+
+本文复现代码主要包括原始脚本和可重复运行版本两个文件。原始脚本完成了 RAEM 的简化仿真，包括合成点云生成、最大似然高程估计、四叉树自适应细分和可视化；可重复运行版本进一步固定随机种子，使用无界面绘图后端保存图像，并输出自适应网格 CSV 文件和指标 JSON 文件。
+
+复现系统中的主要类为 \cqufunc{RAEMSystem}，包含以下核心函数：
+\begin{cquenum}
+  \item \cqufunc{ransac_ground_segmentation()}：用于 RANSAC 地面点分割，但主流程未实际调用；
+  \item \cqufunc{mle_elevation_estimation()}：根据点云高程噪声权重计算网格高程与经验方差；
+  \item \cqufunc{quadtree_optimization()}：根据方差阈值递归执行四叉树细分；
+  \item \cqufunc{generate_mock_points()}：生成包含局部减速带的合成点云；
+  \item \cqufunc{map_cell_elevations()}：将每个点映射到对应自适应网格高程；
+  \item \cqufunc{save_visualization()}：保存点云高程与四叉树网格可视化结果。
+\end{cquenum}
+
+\section{合成道路场景设置}
+
+复现实验构造了一个 \cquqty{2}{m}$\times$\cquqty{2}{m} 的道路区域，并随机生成 20,000 个点云点。道路主体为近似平坦平面，在 $x\in[0.8,1.2]$、$y\in[0.5,1.5]$ 区域内叠加局部减速带形貌。减速带高程由余弦函数生成，峰值高度约为 \cquqty{0.15}{m}，同时点云自身包含约 \cquqty{0.01}{m} 的随机高程扰动，用于模拟测量噪声。
+
+该实验虽然不能完全代表真实道路，但其优点在于具有明确的真实高程函数，可用于计算估计高程与真实高程之间的 RMSE，从而定量评价 RAEM 的基本建图效果。
+
+\section{评价指标}
+
+为了评价复现算法的高程表达能力，本文采用以下指标：
+\begin{cquenum}
+  \item 全区域 RMSE：衡量所有点云位置处自适应 DEM 估计高程与真实高程之间的均方根误差；
+  \item 减速带区域 RMSE：衡量高程变化剧烈区域的估计误差；
+  \item 平坦区域 RMSE：衡量低起伏区域的估计误差；
+  \item 自适应网格数量与深度分布：评价四叉树细分是否集中发生在复杂区域；
+  \item 核心计算耗时：评价算法是否具备实时应用潜力。
+\end{cquenum}
+\begin{equation}
+\mathrm{RMSE}=\sqrt{\frac{1}{N}\sum_{i=1}^{N}(\hat{h}_{i}-h_{i})^{2}}.
+\label{equ:rmse}
+\end{equation}
+
+\section{复现结果}
+
+本次确定性运行结果如下。
+\begin{cqutable}
+\cqubicaption{RAEM 复现实验主要结果}{Main results of the RAEM reproduction experiment}
+\label{tab:raem-reproduction-results}
+\begin{tabularx}{\linewidth}{YY}
+\toprule
+指标 & 数值 \\
+\midrule
+点云数量 & 20,000 \\
+模拟区域 & \cquqty{2}{m}$\times$\cquqty{2}{m} \\
+减速带点数 & 1,992 \\
+自适应叶节点数 & 52 \\
+深度 2 网格数 & 12 \\
+深度 3 网格数 & 8 \\
+深度 4 网格数 & 32 \\
+最大网格尺寸 & \cquqty{0.500}{m} \\
+最小网格尺寸 & \cquqty{0.125}{m} \\
+点云最高测量高程 & \cquqty{0.15996}{m} \\
+网格最高估计高程 & \cquqty{0.13396}{m} \\
+全区域 RMSE & \cquqty{0.00991}{m} \\
+减速带区域 RMSE & \cquqty{0.02293}{m} \\
+平坦区域 RMSE & \cquqty{0.00713}{m} \\
+四叉树核心耗时 & 约 \cquqty{6.90}{ms} \\
+\bottomrule
+\end{tabularx}
+\end{cqutable}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.70\linewidth]{raem_result.png}
+\bicaption[分辨率自适应高程映射复现结果]{分辨率自适应高程映射复现结果}[Reproduction result of resolution-adaptive elevation mapping]{Reproduction result of resolution-adaptive elevation mapping}
+\label{fig:raem-result}
+\end{figure}
+
+从\figref{fig:raem-result}可以观察到，红色四叉树网格在减速带附近明显变密，而在平坦区域保持较大尺度。这说明局部高程方差能够有效触发网格细分，使算法将计算资源集中于道路几何变化剧烈区域。深度分布方面，最终 52 个叶节点中有 32 个达到深度 4，说明最细网格主要服务于减速带及其边界表达。
+
+从精度结果看，全区域 RMSE 约为 \cquqty{0.99}{cm}，平坦区域 RMSE 约为 \cquqty{0.71}{cm}，说明 MLE 高程估计对低起伏区域具有较好抑噪效果。减速带区域 RMSE 为 \cquqty{2.29}{cm}，明显高于平坦区域，其原因主要有三点：第一，减速带区域高程变化快，单个网格内仍可能包含明显坡度，使用常值高程近似会带来块状误差；第二，最细网格尺度为 \cquqty{0.125}{m}，对于长度仅 \cquqty{0.4}{m} 左右的局部凸起仍不算非常细；第三，峰值高程被网格平均后低于点云最高测量值，导致峰值处存在低估。点云最高测量高程为 \cquqty{0.15996}{m}，而最高网格估计高程为 \cquqty{0.13396}{m}，说明当前 DEM 估计更接近局部平均高度，而非保持峰值高度。
+
+从实时性看，四叉树核心计算耗时约为毫秒级，说明该方法具有嵌入式在线运行潜力。但需要注意，当前耗时只包括简化点云上的四叉树建图部分，不包括真实系统中的 LiDAR 数据接收、点云去畸变、坐标变换、地面分割、多帧融合、轮迹预测和控制器求解。因此，该结果只能说明核心算法复杂度较低，不能直接等同于完整实车系统耗时。
+
+\section{与传统方法的对比分析}
+
+根据原论文对比实验，RAEM 与固定分辨率 EM 方法以及无自适应分辨率方法进行了比较。总体结论是：无自适应方法由于采用较粗分辨率，难以准确表达减速带高度和宽度；EM 方法在低速工况下能达到较好精度，但在车速升高时受点云密度变化和动态条件影响较大；RAEM 通过自适应分辨率优化，在高速和大尺寸凸起场景下表现出更好的鲁棒性。
+
+
+
+\begin{cqulongtable}
+{tab:method-comparison}
+{不同车速与减速带尺寸下三种道路高程预瞄方法的仿真误差对比}
+{Simulation error comparison of three road surface preview methods under different speeds and bump sizes}
+{*{6}{Z{6}}}
+{\shortstack{车速\\/(m$\cdot$s$^{-1}$)} & \shortstack{减速带尺寸\\/ cm} & 方法 & \shortstack{高程剖面\\RMSE / cm} & \shortstack{高度\\MAE / cm} & \shortstack{宽度\\MAE / cm}}
+1 & 30 $\times$ 5 & W/O ADA & 1.86 & 2.25 & 13.85 \\
+1 & 30 $\times$ 5 & EM & 1.25 & 1.00 & 3.52 \\
+1 & 30 $\times$ 5 & RAEM & 1.42 & 1.07 & 5.25 \\
+1 & 40 $\times$ 6 & W/O ADA & 2.32 & 2.20 & 12.87 \\
+1 & 40 $\times$ 6 & EM & 1.67 & 0.70 & 7.30 \\
+1 & 40 $\times$ 6 & RAEM & 1.61 & 0.54 & 8.11 \\
+1 & 80 $\times$ 8 & W/O ADA & 2.85 & 1.49 & 16.64 \\
+1 & 80 $\times$ 8 & EM & 1.67 & 0.54 & 2.48 \\
+1 & 80 $\times$ 8 & RAEM & 1.04 & 0.51 & 2.62 \\
+3 & 30 $\times$ 5 & W/O ADA & 1.75 & 1.98 & 12.86 \\
+3 & 30 $\times$ 5 & EM & 1.23 & 0.99 & 2.38 \\
+3 & 30 $\times$ 5 & RAEM & 1.28 & 1.19 & 6.19 \\
+3 & 40 $\times$ 6 & W/O ADA & 2.28 & 1.75 & 12.14 \\
+3 & 40 $\times$ 6 & EM & 1.66 & 1.14 & 5.95 \\
+3 & 40 $\times$ 6 & RAEM & 1.52 & 0.92 & 4.29 \\
+3 & 80 $\times$ 8 & W/O ADA & 2.21 & 0.64 & 9.76 \\
+3 & 80 $\times$ 8 & EM & 2.59 & 1.09 & 6.48 \\
+3 & 80 $\times$ 8 & RAEM & 1.29 & 0.47 & 5.71 \\
+5 & 30 $\times$ 5 & W/O ADA & 1.81 & 2.40 & 13.33 \\
+5 & 30 $\times$ 5 & EM & 1.94 & 2.56 & 6.25 \\
+5 & 30 $\times$ 5 & RAEM & 1.39 & 2.17 & 5.83 \\
+5 & 40 $\times$ 6 & W/O ADA & 2.02 & 1.65 & 17.08 \\
+5 & 40 $\times$ 6 & EM & 2.29 & 1.90 & 2.02 \\
+5 & 40 $\times$ 6 & RAEM & 1.52 & 1.01 & 3.75 \\
+5 & 80 $\times$ 8 & W/O ADA & 3.31 & 0.64 & 7.50 \\
+5 & 80 $\times$ 8 & EM & 3.03 & 1.73 & 3.95 \\
+5 & 80 $\times$ 8 & RAEM & 1.16 & 0.33 & 3.75 \\
+10 & 30 $\times$ 5 & W/O ADA & 2.36 & 3.03 & 11.43 \\
+10 & 30 $\times$ 5 & EM & 1.94 & 2.60 & 4.29 \\
+10 & 30 $\times$ 5 & RAEM & 1.96 & 2.49 & 5.71 \\
+10 & 40 $\times$ 6 & W/O ADA & 2.96 & 2.43 & 14.29 \\
+10 & 40 $\times$ 6 & EM & 2.37 & 1.91 & 12.14 \\
+10 & 40 $\times$ 6 & RAEM & 2.32 & 1.80 & 10.71 \\
+10 & 80 $\times$ 8 & W/O ADA & 3.65 & 1.08 & 19.29 \\
+10 & 80 $\times$ 8 & EM & 2.91 & 0.90 & 17.86 \\
+\pagebreak[4]
+10 & 80 $\times$ 8 & RAEM & 1.21 & 0.34 & 11.43 \\
+\end{cqulongtable}
+
+
+从控制应用角度看，RAEM 的优势并不仅仅在于降低 DEM 全局 RMSE，更重要的是提高了轮迹高程曲线在关键冲击区域的可用性。对于 MR 半主动悬架而言，减速带前沿、峰值和后沿位置会直接影响阻尼器提前增阻或减阻的时机。如果道路预瞄算法过度平滑凸起边界，控制器将低估冲击速度和高程梯度；如果算法噪声过大，控制器又可能产生不必要的电流波动。RAEM 在复杂区域细化、平坦区域保持低分辨率的思想，正好契合智能悬架对“关键激励精细表达、非关键区域稳定平滑”的需求。
+\endinput

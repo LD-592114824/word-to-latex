@@ -1,0 +1,333 @@
+"""Conservative semantic DOCX-to-template conversion with in-place object anchors."""
+from __future__ import annotations
+
+import re
+import shutil
+import sys
+import zipfile
+from pathlib import Path
+
+from docx import Document
+from docx.oxml.ns import qn
+
+ESC = str.maketrans({
+    "&": r"\&", "%": r"\%", "#": r"\#", "_": r"\_", "{": r"\{",
+    "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}",
+    "\\": r"\textbackslash{}",
+})
+FIGURE_MARKER = chr(0x56FE)
+TABLE_MARKER = chr(0x8868)
+OLE_TAG = "{urn:schemas-microsoft-com:office:office}OLEObject"
+
+# This manuscript stores equations as legacy MathType OLE objects rather than
+# OMML.  They have no text representation through python-docx, so each source
+# object has been transcribed from the Word rendering into editable LaTeX.
+DISPLAY_EQUATIONS = {
+    88: r"""\begin{equation}\label{eq:coordinate-transform}
+\begin{gathered}
+\bar{\mathbf{P}}_i^S = \begin{bmatrix}P_{i,x}^S \\ P_{i,y}^S \\ P_{i,z}^S \\ 1\end{bmatrix},\\
+\bar{\mathbf{P}}_i^M = \mathbf{T}_{MS}\bar{\mathbf{P}}_i^S
+= \begin{bmatrix}\mathbf{R}_{MS} & \mathbf{t}_{MS}\\ \mathbf{0}_{1\times3} & 1\end{bmatrix}
+\begin{bmatrix}P_{i,x}^S \\ P_{i,y}^S \\ P_{i,z}^S \\ 1\end{bmatrix}.
+\end{gathered}
+\end{equation}""",
+    90: r"""\begin{equation}\label{eq:homogeneous-transform}
+\mathbf{T}_{MS}=\begin{bmatrix}\mathbf{R}_{MS} & \mathbf{t}_{MS}\\ \mathbf{0}_{1\times3} & 1\end{bmatrix}\in\mathbb{R}^{4\times4}
+\end{equation}""",
+    97: r"""\begin{equation}\label{eq:ransac-ground}
+\begin{gathered}
+\mathbf{n} = (A\mathord{,}B\mathord{,}C)=(\mathbf{p}_2-\mathbf{p}_1)\times(\mathbf{p}_3-\mathbf{p}_1)\\
+Ax+By+Cz+D=0,\qquad D=-(Ax_1+By_1+Cz_1)\\
+d_i=\frac{\lvert Ax_i+By_i+Cz_i+D\rvert}{\sqrt{A^2+B^2+C^2}}\\
+\mathbf{p}_i\in G\Longleftrightarrow d_i<\tau_{\mathrm{ground}}
+\end{gathered}
+\end{equation}""",
+    102: r"""\begin{equation}\label{eq:elevation-noise}
+\begin{gathered}
+d_j^{\mathrm{meas}}=\sqrt{p_{j,x}^2+p_{j,y}^2+p_{j,z}^2},\\
+\theta_j=\arctan\!\left(\frac{\sqrt{p_{j,x}^2+p_{j,y}^2}}{p_{j,z}}\right),\\
+\sigma_{j,z}=\sqrt{(\sin\theta_j\,\sigma_d)^2+(d_j^{\mathrm{meas}}\cos\theta_j\,\sigma_a)^2}.
+\end{gathered}
+\end{equation}""",
+    107: r"""\begin{equation}\label{eq:weighted-elevation}
+\mu=\frac{\sum_{j=1}^{k}\dfrac{p_{j,z}}{\sigma_{j,z}^{2}}}{\sum_{j=1}^{k}\dfrac{1}{\sigma_{j,z}^{2}}}
+\end{equation}""",
+    109: r"""\begin{equation}\label{eq:elevation-variance}
+\hat{\sigma}^{2}=\frac{1}{k}\sum_{j=1}^{k}(p_{j,z}-\mu)^2
+\end{equation}""",
+    123: r"""\begin{equation}\label{eq:vehicle-kinematics}
+\begin{gathered}
+\dot{x}=v\cos\gamma,\\
+\dot{y}=v\sin\gamma,\\
+\dot{\gamma}=v\tan\delta_f/l_{wb}.
+\end{gathered}
+\end{equation}""",
+    125: r"""\begin{equation}\label{eq:wheel-elevation}
+h_e=\frac{\sum_i\omega_i h_i}{\sum_i\omega_i},\qquad \omega_i=e^{-\alpha d_i}
+\end{equation}""",
+    152: r"""\begin{equation}\label{eq:rmse}
+\mathrm{RMSE}=\sqrt{\frac{1}{N}\sum_{i=1}^{N}(\hat{h}_i-h_i)^2}
+\end{equation}""",
+    178: r"""\begin{equation}\label{eq:road-preview-input}
+z_r(t)=h(s_0+vt)
+\end{equation}""",
+    183: r"""\begin{equation}\label{eq:bouc-wen-force}
+F=c\dot{x}+k(x-x_0)+\alpha z
+\end{equation}""",
+}
+TEXT_WITH_MATH = {
+    91: r"\(\mathbf{P}_i^S=[P_{i,x}^S,P_{i,y}^S,P_{i,z}^S]^T\) 是第 \(i\) 个 LiDAR 点在传感器坐标系 \(S\) 下的三维坐标；\(\bar{\mathbf{P}}_i^S\) 对应其齐次坐标形式；\(\bar{\mathbf{P}}_i^M\) 是该点转换到地图坐标系 \(M\) 后的齐次坐标；\(\mathbf{R}_{MS}\in\mathbb{R}^{3\times3}\) 是从传感器坐标系 \(S\) 到地图坐标系 \(M\) 的旋转矩阵；\(\mathbf{t}_{MS}\in\mathbb{R}^{3\times1}\) 是从传感器坐标系 \(S\) 到地图坐标系 \(M\) 的平移向量；\(\mathbf{T}_{MS}\) 是旋转和平移组合成的齐次变换矩阵。",
+    96: r"复现代码中实现了 RANSAC 地面分割函数，其基本思想是随机选取三个点拟合平面，计算其他点到该平面的距离，若距离小于地面阈值 \(\tau_{\mathrm{ground}}\)，则判定为地面内点。经过多次迭代后，选择内点数量最多的平面作为地面模型。",
+    103: r"在假设每个点的高程测量服从独立高斯分布的情况下，网格真实高程 \(\mu\) 可通过加权最大似然估计得到。复现代码中对应实现为：",
+    142: r"复现实验构造了一个 \(2\,\mathrm{m}\times2\,\mathrm{m}\) 的道路区域，并随机生成 20,000 个点云点。道路主体为近似平坦平面，在 \(x\in[0.8,1.2]\)、\(y\in[0.5,1.5]\) 区域内叠加局部减速带形貌。减速带高程由余弦函数生成，峰值高度约为 \(0.15\,\mathrm{m}\)，同时点云自身包含约 \(0.01\,\mathrm{m}\) 的随机高程扰动，用于模拟测量噪声。",
+    182: r"若采用 Bouc--Wen 模型描述 MR 阻尼器，可将阻尼力写为粘性项、弹性项和迟滞项之和。控制器根据道路预瞄输入和车辆状态预测未来车身响应，求解期望阻尼力 \(F_d^*\)，再通过阻尼器逆模型或电流分配策略得到目标电流 \(I^*\)。",
+}
+
+
+def tex(text: str) -> str:
+    return text.translate(ESC)
+
+
+def cite(text: str) -> str:
+    """Convert numeric Word citations, including comma-separated ranges, to template cites."""
+    def keys(match: re.Match[str]) -> str:
+        result: list[str] = []
+        for part in re.split(r"[,，]", match.group(1)):
+            numbers = re.findall(r"\d+", part)
+            if not numbers:
+                continue
+            if "-" in part or "–" in part:
+                result.extend(f"ref{i}" for i in range(int(numbers[0]), int(numbers[-1]) + 1))
+            else:
+                result.extend(f"ref{i}" for i in numbers)
+        return r"\cite{" + ",".join(result) + "}"
+
+    return re.sub(r"\[([0-9,，\-–\s]+)\]", keys, tex(text))
+
+
+def caption_text(caption: str) -> str:
+    """Remove Word numbering and terminal sentence punctuation from a caption."""
+    cleaned = re.sub(r"^.{0,8}?\d+(?:\.\d+)+[.．、:：]?\s*", "", caption).strip()
+    return cleaned.rstrip("。．.")
+
+
+def drawing_assets(doc: Document) -> list[str]:
+    assets: list[str] = []
+    for paragraph in doc.paragraphs:
+        for blip in paragraph._p.xpath(".//a:blip"):
+            relationship_id = blip.get(qn("r:embed"))
+            related = doc.part.related_parts.get(relationship_id)
+            if related is not None:
+                assets.append("word_" + Path(str(related.partname)).name)
+    return assets
+
+
+def ole_formula_paragraphs(doc: Document) -> dict[int, int]:
+    """Return paragraph positions and object counts for legacy MathType equations."""
+    return {
+        index: sum(1 for node in paragraph._p.iter() if node.tag == OLE_TAG)
+        for index, paragraph in enumerate(doc.paragraphs)
+        if any(node.tag == OLE_TAG for node in paragraph._p.iter())
+    }
+
+
+def table_source(table, index: int, caption: str) -> str:
+    rows = [[cite(cell.text.strip()) for cell in row.cells] for row in table.rows]
+    columns = max(len(row) for row in rows)
+    caption = caption_text(caption)
+    if len(rows) > 20:
+        header_row = rows[0]
+        header = " & ".join(header_row + [""] * (columns - len(header_row)))
+        # Word may materialize a repeated page header as another XML table row.
+        # longtable already repeats its declared header, so retaining such rows in
+        # the body creates an orphan duplicate header near a page break.
+        body_rows = [row for row in rows[1:] if row != header_row]
+        body = "\n".join(
+            " & ".join(row + [""] * (columns - len(row))) + r" \\" for row in body_rows
+        )
+        column_spec = f"*{{{columns}}}{{Z{{{columns}}}}}"
+        return (
+            r"\begin{cqulongtable}{tab:auto-%d}{%s}{Migrated Word Table}{%s}{%s}" "\n%s\n"
+            r"\end{cqulongtable}"
+        ) % (index + 1, tex(caption), column_spec, header, body)
+
+    spec = "".join("Y" for _ in range(columns))
+    header = " & ".join(rows[0] + [""] * (columns - len(rows[0]))) + r" \\"
+    body = "\n".join(
+        " & ".join(row + [""] * (columns - len(row))) + r" \\" for row in rows[1:]
+    )
+    table_rows = header + "\n" + r"\midrule"
+    if body:
+        table_rows += "\n" + body
+    return (
+        r"\begin{cqutable}" "\n"
+        r"\cqubicaption{%s}{Migrated Word Table}" "\n"
+        r"\label{tab:auto-%d}" "\n"
+        r"\begin{tabularx}{\linewidth}{%s}" "\n"
+        r"\toprule" "\n%s\n" r"\bottomrule" "\n"
+        r"\end{tabularx}" "\n" r"\end{cqutable}"
+    ) % (tex(caption), index + 1, spec, table_rows)
+
+
+def figure_source(index: int, caption: str, asset: str) -> str:
+    return (
+        r"\begin{figure}[htbp]" "\n" r"\centering" "\n"
+        r"\includegraphics[width=.78\linewidth]{%s}" "\n"
+        r"\bicaption{%s}{Migrated Word Figure}" "\n"
+        r"\label{fig:auto-%d}" "\n" r"\end{figure}"
+    ) % (asset, tex(caption_text(caption)), index + 1)
+
+
+def is_code_line(text: str) -> bool:
+    return bool(re.match(r"^(weights\s*=|elevation\s*=|if\s+variance|else:|stop splitting|split into)", text))
+
+
+def join_latex_blocks(blocks: list[str]) -> str:
+    """Keep paragraph separation except immediately before display equations."""
+    if not blocks:
+        return ""
+    output = blocks[0].rstrip()
+    for block in blocks[1:]:
+        block = block.strip()
+        separator = "\n" if re.match(r"^\\begin\{equation\*?\}", block) else "\n\n"
+        output += separator + block
+    return output + "\n"
+
+
+def convert(root: Path, reference_layout: bool = False):
+    source = root / "input/manuscript.docx"
+    project = root / "output/project"
+    template = root / "template/raem_course_paper_latex"
+    if project.exists():
+        shutil.rmtree(project)
+    shutil.copytree(
+        template,
+        project,
+        ignore=shutil.ignore_patterns(
+            "*.aux", "*.log", "*.pdf", "*.xdv", "*.bbl", "*.blg", "*.fls",
+            "*.fdb_latexmk", "*.toc", "*.lof", "*.lot", "*.out", "*.thm",
+        ),
+    )
+    if reference_layout:
+        (root / "build/conversion_report.md").write_text(
+            "# Conversion report\n\nReference-layout mode retained the template source files.\n",
+            encoding="utf-8",
+        )
+        return project
+
+    doc = Document(source)
+    paragraphs = list(doc.paragraphs)
+    formula_paragraphs = ole_formula_paragraphs(doc)
+    mapped_formula_paragraphs = set(DISPLAY_EQUATIONS) | set(TEXT_WITH_MATH)
+    unmapped_formula_paragraphs = set(formula_paragraphs) - mapped_formula_paragraphs
+    if unmapped_formula_paragraphs:
+        raise RuntimeError(
+            "Legacy MathType equations require editable LaTeX transcription before conversion: "
+            + ", ".join(map(str, sorted(unmapped_formula_paragraphs)))
+        )
+    title = next((p.text.strip() for p in paragraphs if p.text.strip()), "Untitled manuscript")
+    figure_captions = [
+        index for index, paragraph in enumerate(paragraphs)
+        if paragraph.text.strip().startswith(FIGURE_MARKER)
+    ]
+    table_captions = [
+        index for index, paragraph in enumerate(paragraphs)
+        if paragraph.text.strip().startswith(TABLE_MARKER)
+    ]
+    figure_at_caption = {
+        caption_index: (index, asset)
+        for index, (caption_index, asset) in enumerate(zip(figure_captions, drawing_assets(doc)))
+    }
+    table_at_caption = {
+        caption_index: index
+        for index, caption_index in enumerate(table_captions[:len(doc.tables)])
+    }
+
+    chapters: dict[int, list[str]] = {}
+    current: int | None = None
+    skipped = 0
+    code_no = 0
+    code_lines: list[str] = []
+
+    def flush_code_lines() -> None:
+        nonlocal code_no
+        if code_lines and current is not None:
+            code_no += 1
+            source_code = "\n".join(code_lines)
+            chapters[current].append(
+                r"\begin{cqulisting}[language=Python]{算法关键代码}{Algorithm source excerpt}{lst:auto-%d}" "\n%s\n"
+                r"\end{cqulisting}" % (code_no, source_code)
+            )
+            code_lines.clear()
+
+    for paragraph_index, paragraph in enumerate(paragraphs):
+        raw = paragraph.text.strip()
+        if paragraph_index in DISPLAY_EQUATIONS:
+            flush_code_lines()
+            if current is not None:
+                chapters[current].append(DISPLAY_EQUATIONS[paragraph_index])
+            continue
+        if paragraph_index in TEXT_WITH_MATH:
+            flush_code_lines()
+            if current is not None:
+                chapters[current].append(TEXT_WITH_MATH[paragraph_index])
+            continue
+        if not raw or raw.startswith("目录") or paragraph.style.name.startswith("toc"):
+            continue
+        if is_code_line(raw):
+            code_lines.append(raw)
+            continue
+        flush_code_lines()
+        if paragraph_index in table_at_caption:
+            if current is not None:
+                table_index = table_at_caption[paragraph_index]
+                chapters[current].append(table_source(doc.tables[table_index], table_index, raw))
+            continue
+        if paragraph_index in figure_at_caption:
+            if current is not None:
+                figure_index, asset = figure_at_caption[paragraph_index]
+                chapters[current].append(figure_source(figure_index, raw, asset))
+            continue
+
+        match = re.match(r"^(\d+)(?:\.(\d+))?(?:\.(\d+))?\s+(.+)", raw)
+        if match and match.group(2) is None:
+            current = int(match.group(1))
+            chapters[current] = [r"\chapter{" + tex(match.group(4)) + "}"]
+            continue
+        if match and current is not None:
+            command = "section" if match.group(3) is None else "subsection"
+            chapters[current].append("\\" + command + "{" + tex(match.group(4)) + "}")
+            continue
+        if raw.startswith("参考文献"):
+            break
+        if current is None or raw in (title, "摘要") or raw.startswith("关键词"):
+            skipped += 1
+            continue
+        chapters[current].append(cite(raw))
+    flush_code_lines()
+
+    for chapter, lines in chapters.items():
+        (project / "contents" / f"chapter{chapter}.tex").write_text(
+            join_latex_blocks(lines), encoding="utf-8"
+        )
+    with zipfile.ZipFile(source) as archive:
+        for name in archive.namelist():
+            if name.startswith("word/media/"):
+                (project / "figures" / ("word_" + Path(name).name)).write_bytes(archive.read(name))
+
+    main = project / "main.tex"
+    main_text = main.read_text(encoding="utf-8")
+    main_text = main_text.replace("\\usepackage{cquthesis}", "\\usepackage{cquthesis}\n\\setcitestyle{super,square,comma}")
+    main_text = main_text.replace("\\listoffigures", "\\setlength{\\cftbeforeloftitleskip}{0pt}\n\\listoffigures")
+    main_text = main_text.replace("\\listoftables", "\\setlength{\\cftbeforelottitleskip}{0pt}\n\\listoftables")
+    main.write_text(main_text, encoding="utf-8")
+    (root / "build/conversion_report.md").write_text(
+        f"# Conversion report\n\nTitle: {title}\n\nChapters: {len(chapters)}. "
+        f"Skipped front-matter paragraphs: {skipped}.\n",
+        encoding="utf-8",
+    )
+    return project
+
+
+if __name__ == "__main__":
+    print(convert(Path(__file__).resolve().parents[1], reference_layout="--reference-layout" in sys.argv[1:]))

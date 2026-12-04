@@ -1,0 +1,20 @@
+% !TeX encoding = UTF-8
+\begin{denotation}[0mm][28mm]
+  \item[$\mathbf{P}_{j}^{S}$] 第 $j$ 个 LiDAR 点在传感器坐标系下的齐次坐标
+  \item[$\mathbf{P}_{j}^{M}$] 第 $j$ 个 LiDAR 点在地图坐标系下的齐次坐标
+  \item[$R_{MS}$] 传感器坐标系到地图坐标系的旋转矩阵
+  \item[$\mathbf{t}_{MS}$] 传感器坐标系到地图坐标系的平移向量
+  \item[$T_{MS}$] 传感器坐标系到地图坐标系的齐次变换矩阵
+  \item[$\tau_{\mathrm{ground}}$] RANSAC 地面点判定距离阈值
+  \item[$\mu$] 网格高程最大似然估计值
+  \item[$\sigma_{j,z}$] 第 $j$ 个点的高程噪声标准差
+  \item[$\hat{\sigma}^{2}$] 网格内高程经验方差
+  \item[$h_{t}$] 轮迹接触区域加权高程
+  \item[$\omega_i$] DEM 单元加权高程提取权重
+  \item[$d_i$] DEM 单元到轮迹中心线的横向距离
+  \item[$v$] 车辆纵向速度
+  \item[$\psi$] 车辆航向角
+  \item[$\delta$] 前轮转角
+  \item[$l_w$] 车辆轴距
+\end{denotation}
+\endinput

@@ -1,0 +1,46 @@
+% 当前文档为课程论文：摘要页在“摘 要”上方显示论文大标题。
+\cqudocumenttype{coursepaper}
+
+% !TeX encoding = UTF-8
+\cqusetup{
+  ctitle = {基于分辨率自适应高程映射的智能悬架道路预瞄方法研究及其在磁流变阻尼器控制中的应用分析},
+  etitle = {Analysis of a Resolution-Adaptive Elevation Mapping Based Road Surface Preview Method for Intelligent Suspension and Its Application to Magnetorheological Damper Control},
+  cauthor = \secretize{},
+  eauthor = \secretize{},
+  studentid = \secretize{},
+  csupervisor = \secretize{},
+  esupervisor = \secretize{},
+  cassistsupervisor = \secretize{},
+  cextrasupervisor = \secretize{},
+  eassistsupervisor = \secretize{},
+  cpsupervisor = \secretize{},
+  epsupervisor = \secretize{},
+  cclass = \secretize{},
+  research_direction = {智能悬架道路预瞄与磁流变阻尼器控制},
+  edgree = {},
+  cmajor = {},
+  emajor = {},
+  cmajora = {},
+  cmajorb = {},
+  cmajorc = \secretize{},
+  cdepartment = {},
+  edepartment = {},
+}
+
+% 课程论文摘要页在“摘 要”前显示中文题名；标题在正文宽度内自动换行并逐行居中。
+% 注意：这里不是字间拉伸式“两端对齐”，而是 Word 式居中；标题行宽上限等于正文版心。
+\cquabstractpagetitle{基于分辨率自适应高程映射的智能悬架道路预瞄方法研究及其在磁流变阻尼器控制中的应用分析}
+
+\begin{cabstract}
+道路不平度是车辆垂向振动的主要外部激励，其预先感知精度直接影响智能悬架，尤其是磁流变阻尼器半主动悬架的控制效果。传统基于车身响应的路面识别方法只能在车轮通过激励后进行估计，难以满足预瞄控制对前方路面几何信息的实时需求；而基于相机或激光雷达的道路预瞄方法虽然能够提前获取路面信息，但仍面临传感噪声、点云稀疏、固定分辨率数字高程图难以兼顾精度与计算效率等问题。针对上述矛盾，本文围绕近年提出的分辨率自适应高程映射方法（Resolution-Adaptive Elevation Mapping, RAEM）展开研究，结合已有复现代码对其点云高程估计、四叉树自适应网格划分以及轮迹高程提取机理进行分析，并进一步讨论该方法在磁流变阻尼器智能悬架道路预瞄控制中的应用潜力。
+
+本文首先系统梳理了磁流变阻尼器建模与半主动悬架控制、道路预瞄感知以及主动/半主动悬架预瞄控制等方面的国内外研究进展，指出现有研究在“高精度道路预瞄—实时高程重构—MR 阻尼器约束控制”协同方面仍存在不足。随后，围绕 RAEM 方法建立了道路点云到数字高程图的处理流程，重点分析了基于激光雷达测距误差与角度误差的高程噪声建模、最大似然高程估计、基于局部高程方差的四叉树自适应细分以及轮迹区域加权高程估计。最后，结合复现代码运行结果对算法性能进行评估。结果表明，在合成减速带道路场景中，RAEM 复现程序能够将高程变化剧烈区域细分至 \cquqty{0.125}{m} 网格，而平坦区域保持 \cquqty{0.5}{m} 网格；全区域高程估计 RMSE 为 \cquqty{0.00991}{m}，减速带区域 RMSE 为 \cquqty{0.02293}{m}，平坦区域 RMSE 为 \cquqty{0.00713}{m}，四叉树核心计算耗时约为 \cquqty{6.90}{ms}。该结果说明，分辨率自适应机制能够在保持较低计算量的同时提高复杂路面区域的表达能力。但当前复现仍停留在单帧合成点云验证阶段，尚未完整覆盖真实车辆姿态补偿、多帧地图融合、动态障碍物处理和 MR 阻尼器闭环控制。本文最后从多传感器融合、时序 DEM 更新、轮胎接触区域建模以及预瞄 MPC 与磁流变阻尼器逆模型结合等方面提出改进方向。
+\end{cabstract}
+\ckeywords{道路预瞄, 磁流变阻尼器, 智能悬架, 数字高程图, 激光雷达, 分辨率自适应映射, 四叉树, 半主动控制}
+
+\begin{eabstract}
+Road unevenness is a primary external excitation of vehicle vertical vibration, and the accuracy with which it is perceived in advance directly affects intelligent suspension control, especially semi-active suspension systems equipped with magnetorheological (MR) dampers. Conventional road-profile identification based on vehicle responses estimates the excitation only after the wheel has passed it. Camera- and LiDAR-based preview methods can acquire forward road information, but they remain constrained by sensor noise, sparse point clouds, and the conflict between the accuracy and computational cost of fixed-resolution digital elevation maps. This paper investigates resolution-adaptive elevation mapping (RAEM), analyzes its point-cloud elevation estimation, quadtree-based adaptive subdivision, and wheel-track elevation extraction mechanisms using an existing reproduction program, and discusses its potential for MR-damper preview control.
+
+The study first reviews MR-damper modeling and semi-active suspension control, road-preview perception, and preview control for active and semi-active suspensions. It then establishes a processing chain from road point clouds to a digital elevation map and examines elevation-noise modeling, maximum-likelihood elevation estimation, variance-driven quadtree refinement, and weighted wheel-track elevation extraction. In a synthetic speed-bump scenario, the reproduced RAEM program refines rapidly varying regions to a grid size of \(0.125\,\mathrm{m}\) while retaining a \(0.5\,\mathrm{m}\) grid in flat regions. The overall elevation RMSE is \(0.00991\,\mathrm{m}\), the speed-bump-region RMSE is \(0.02293\,\mathrm{m}\), the flat-region RMSE is \(0.00713\,\mathrm{m}\), and the core quadtree computation takes approximately \(6.90\,\mathrm{ms}\). These results show that adaptive resolution can improve the representation of complex road regions while maintaining low computational cost. The present reproduction is nevertheless limited to single-frame synthetic point clouds and does not yet cover real-vehicle pose compensation, multi-frame map fusion, dynamic-obstacle handling, or closed-loop MR-damper control. Directions for improvement include multisensor fusion, temporal DEM updating, tire-contact-region modeling, preview MPC, and integration with an MR-damper inverse model.
+\end{eabstract}
+\ekeywords{road preview; magnetorheological damper; intelligent suspension; digital elevation map; LiDAR; resolution-adaptive mapping; quadtree; semi-active control}

@@ -1,0 +1,20 @@
+{
+  "source_skill_sha256": "d742f9ff9954d1664dadd4effff5c142721fd2f9fa419b37236a13bf0f1cc78a",
+  "source_modified_at": "2026-07-29T11:20:59+08:00",
+  "packaging": "Latest source rules preserved; Ubuntu workspace setup added; companion scripts and template copied.",
+  "ubuntu_configuration": {
+    "validated_at": "2026-10-27",
+    "reference_pages": 28,
+    "word_fixture_pages": 12,
+    "reference_existing_layout_warnings": 6,
+    "word_fixture_layout_warnings": 0,
+    "note": "Historical source-machine evidence only. Windows must be validated on the destination machine."
+  },
+  "export": {
+    "created_at": "2026-11-03",
+    "target": "Windows",
+    "formatting_rules": "Original latest source rules preserved verbatim",
+    "runtime_binaries_included": false,
+    "windows_fonts_included": false
+  }
+}

@@ -1,0 +1,27 @@
+document:
+  type: auto
+  language: zh-CN
+  preserve_text_verbatim: true
+paths:
+  manuscript: input/manuscript.docx
+  bibliography: input/references.bib
+  template: template/raem_course_paper_latex
+  build: build
+  output: output
+latex:
+  main_file: main.tex
+  engine: xelatex
+  bibliography_backend: bibtex
+  max_compile_passes: 4
+validation:
+  fail_on_latex_error: true
+  fail_on_missing_file: true
+  fail_on_undefined_citation: true
+  fail_on_undefined_reference: true
+  check_overfull_boxes: true
+  render_pdf_pages: true
+output:
+  create_pdf: true
+  create_project_zip: true
+  create_markdown_report: true
+  create_json_report: true

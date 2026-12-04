@@ -1,0 +1,123 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{cqu-algorithm-fonts}[2026/11/30 Times New Roman for CQU pseudocode]
+\RequirePackage{fontspec}
+
+\ExplSyntaxOn
+\tl_new:N \l_cqu_algo_missing_faces_tl
+\clist_map_inline:nn
+  {Times~New~Roman, Times~New~Roman~Italic, Times~New~Roman~Bold, Times~New~Roman~Bold~Italic}
+  {
+    \IfFontExistsTF{#1}{} { \tl_put_right:Nn \l_cqu_algo_missing_faces_tl { #1;~ } }
+  }
+
+\tl_if_empty:NTF \l_cqu_algo_missing_faces_tl
+  {
+    \newfontfamily\cquAlgorithmTimes
+      [NFSSFamily=cqualgorithmtnr, Ligatures=TeX,
+       BoldFont={Times~New~Roman~Bold}, ItalicFont={Times~New~Roman~Italic},
+       BoldItalicFont={Times~New~Roman~Bold~Italic}]{Times~New~Roman}
+    \DeclareSymbolFont{cquAlgoRoman}{TU}{cqualgorithmtnr}{m}{n}
+    \DeclareSymbolFont{cquAlgoItalic}{TU}{cqualgorithmtnr}{m}{it}
+    \SetSymbolFont{cquAlgoRoman}{bold}{TU}{cqualgorithmtnr}{b}{n}
+    \SetSymbolFont{cquAlgoItalic}{bold}{TU}{cqualgorithmtnr}{b}{it}
+    \DeclareSymbolFontAlphabet{\cquAlgoMathRoman}{cquAlgoRoman}
+    \DeclareSymbolFontAlphabet{\cquAlgoMathItalic}{cquAlgoItalic}
+    \DeclareMathAlphabet{\cquAlgoMathBold}{TU}{cqualgorithmtnr}{b}{n}
+  }
+  {
+    \cs_new_protected:Npn \cquAlgorithmTimes
+      {
+        \PackageError{cqu-algorithm-fonts}
+          {Missing~Times~New~Roman~faces:~\l_cqu_algo_missing_faces_tl}
+          {Install~Times~New~Roman~Regular,~Italic,~Bold~and~Bold~Italic~and~recompile.}
+      }
+  }
+
+% Use Unicode slots for letters and digits. Keep the document's math
+% operators, delimiters, and accents in their native symbol families.
+\cs_new_protected:Npn \cqu_algo_math_range:Nnn #1#2#3
+  {
+    \int_step_inline:nnn { `#2 } { `#3 }
+      { \Umathcode ##1 = 7 #1 ##1\scan_stop: }
+  }
+\cs_new_protected:Npn \cqu_algo_greek_letter:NNN #1#2#3
+  {
+    \Umathcode `#3 = 7 #1 `#3\scan_stop:
+    \cs_set:Npn #2 { \Umathchar 7 #1 `#3\scan_stop: }
+    \cs_if_exist:cT { up\cs_to_str:N #2 }
+      {
+        \cs_set:cpn { up\cs_to_str:N #2 }
+          { \Umathchar 7 \symcquAlgoRoman `#3\scan_stop: }
+      }
+  }
+\cs_new_protected:Npn \cqu_algo_math_greek:
+  {
+    \clist_map_inline:nn
+      {
+        \alpha α, \beta β, \gamma γ, \delta δ, \epsilon ϵ, \varepsilon ε,
+        \zeta ζ, \eta η, \theta θ, \vartheta ϑ, \iota ι, \kappa κ, \varkappa ϰ,
+        \lambda λ, \mu μ, \nu ν, \xi ξ, \pi π, \varpi ϖ, \rho ρ, \varrho ϱ,
+        \sigma σ, \varsigma ς, \tau τ, \upsilon υ, \phi ϕ, \varphi φ,
+        \chi χ, \psi ψ, \omega ω
+      }
+      { \cqu_algo_greek_letter:NNN \symcquAlgoItalic ##1 }
+    \cqu_algo_math_range:Nnn \symcquAlgoRoman Α Ω
+    \cqu_algo_math_range:Nnn \symcquAlgoItalic α ω
+    \clist_map_inline:nn
+      {
+        \Gamma Γ, \Delta Δ, \Theta Θ, \Lambda Λ, \Xi Ξ, \Pi Π,
+        \Sigma Σ, \Upsilon Υ, \Phi Φ, \Psi Ψ, \Omega Ω
+      }
+      { \cqu_algo_greek_letter:NNN \symcquAlgoRoman ##1 }
+  }
+
+% These script letters have dedicated glyphs in Times New Roman.
+% Other calligraphic letters retain the document's specialist alphabet.
+\prop_new:N \g_cqu_algo_script_letters_prop
+\prop_gset_from_keyval:Nn \g_cqu_algo_script_letters_prop
+  {B=ℬ, E=ℰ, F=ℱ, H=ℋ, I=ℐ, L=ℒ, M=ℳ, R=ℛ}
+\cs_new_protected:Npn \cqu_algo_math_script:n #1
+  {
+    \tl_map_inline:nn {#1}
+      {
+        \prop_get:NnNTF \g_cqu_algo_script_letters_prop {##1} \l_tmpa_tl
+          { \exp_after:wN \cqu_algo_math_script_char:N \l_tmpa_tl }
+          {
+            \PackageWarning{cqu-algorithm-fonts}
+              {Times~New~Roman~has~no~calligraphic~\tl_to_str:n{##1}~glyph.
+               ~Using~the~template's~calligraphic~symbol}
+            \cqu_algo_original_mathcal{##1}
+          }
+      }
+  }
+\cs_new:Npn \cqu_algo_math_script_char:N #1
+  { \Umathchar 0 \symcquAlgoRoman `#1\scan_stop: }
+
+\cs_new_protected:Npn \cquAlgorithmFonts
+  {
+    \cquAlgorithmTimes
+    \tl_if_empty:NT \l_cqu_algo_missing_faces_tl
+      {
+        % Keep algorithm2e's font resets, including \textnormal in line numbers,
+        % in the same family. The environment group restores the document fonts.
+        \def\rmdefault{cqualgorithmtnr}
+        \def\sfdefault{cqualgorithmtnr}
+        \def\ttdefault{cqualgorithmtnr}
+        \def\familydefault{cqualgorithmtnr}
+        \cqu_algo_math_range:Nnn \symcquAlgoRoman 0 9
+        \cqu_algo_math_range:Nnn \symcquAlgoItalic A Z
+        \cqu_algo_math_range:Nnn \symcquAlgoItalic a z
+        \cqu_algo_math_greek:
+        \cs_set_eq:NN \mathrm \cquAlgoMathRoman
+        \cs_set_eq:NN \mathnormal \cquAlgoMathItalic
+        \cs_set_eq:NN \mathit \cquAlgoMathItalic
+        \cs_set_eq:NN \mathbf \cquAlgoMathBold
+        \cs_set_eq:NN \mathsf \cquAlgoMathRoman
+        \cs_set_eq:NN \mathtt \cquAlgoMathRoman
+        \cs_set:cpn {operator@font} { \mathgroup\symcquAlgoRoman }
+        \cs_set_eq:NN \cqu_algo_original_mathcal \mathcal
+        \cs_set_eq:NN \mathcal \cqu_algo_math_script:n
+      }
+  }
+\ExplSyntaxOff
+\endinput

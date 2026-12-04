@@ -1,0 +1,1163 @@
+
+\ProvidesPackage{cquthesis}[2016/06/09 The place for your beloved packages and customization.]
+
+%=========================================================
+% 全文 20 pt 行距统一控制
+%=========================================================
+% 本项目统一将正文、表格、图表题注、伪代码算法、代码清单等
+% 常用正文性内容的实际基线距控制为 20 pt。若后续需要整体调整，
+% 优先修改下面这一处长度。
+\newlength{\cquunifiedbaselineskip}
+\setlength{\cquunifiedbaselineskip}{20pt}
+\renewcommand{\cqubibliographybaselineskip}{\cquunifiedbaselineskip}
+% 显示公式间距统一由模板控制。
+% 这里采用 IEEE/工科 SCI 期刊常见的 display math 排版逻辑：
+% 正文性内容仍采用 12 pt / 20 pt；独立公式不强行套用 20 pt 行距，
+% 而是保留小量上下 display skip；连续多行公式由 align/gather 等环境和 \jot 控制。
+\newcommand{\cqudisplaymathspacing}{%
+  % 固定（非弹性）display skip，避免 flushbottom/分页时橡皮间距被拉伸，
+  % 导致不同位置的公式到上文视觉距离不一致。
+  \setlength{\abovedisplayskip}{5pt}%
+  \setlength{\belowdisplayskip}{5pt}%
+  \setlength{\abovedisplayshortskip}{5pt}%
+  \setlength{\belowdisplayshortskip}{5pt}%
+  \setlength{\jot}{3pt}%
+}
+\newcommand{\cquformulalinespacing}{%
+  \setstretch{1.0}%
+  \cqudisplaymathspacing%
+}
+
+% 针对个别含高分式、视觉上方留白偏大的显示公式，提供模板化微调命令。
+% 仅在确有视觉不一致时使用，不建议在正文中直接手写 \vspace。
+\newcommand{\cqudisplaypullup}{\vspace{-6pt}}
+% IEEE/工科期刊式公式水平位置：显示公式在正文版心内居中，公式编号位于右侧。
+% 这与 IEEEtran 等工科期刊模板的常见显示公式版式一致；若文档类或宏包
+% 间接启用了 fleqn/leqno，这里在模板层统一取消左缩进公式和左侧编号。
+\makeatletter
+\newcommand{\cquieeemathposition}{%
+  \@fleqnfalse%
+  \tagsleft@false%
+  \@mathmargin\@centering%
+}
+\makeatother
+\newcommand{\cqunormallinespacing}{\fontsize{12pt}{\cquunifiedbaselineskip}\selectfont\cqudisplaymathspacing}
+\newcommand{\cqucaptionfont}{\fontsize{10.5pt}{\cquunifiedbaselineskip}\selectfont\rmfamily\songti}
+\newcommand{\cqufrontmatterlistfont}{\setstretch{1.0}\fontsize{10.5pt}{\cquunifiedbaselineskip}\selectfont\cqudisplaymathspacing}
+
+
+%=========================================================
+% 数值与单位不换行模板化命令
+%=========================================================
+% 用于正文中“0.15 m”“6.90 ms”“0.0005 m^2”等数字 + 单位组合。
+% 通过 \mbox 保证数字、单位及二者之间的空格不会被换行拆开。
+% 推荐写法：\cquqty{0.15}{m}、\cquqty{0.0005}{m^2}、\cquqty{6.90}{ms}。
+% 若单位非常特殊，可用 \cquqtyraw{数值}{单位源码} 保留原始单位写法。
+\DeclareRobustCommand{\cquqty}[2]{\mbox{#1\,\ensuremath{\mathrm{#2}}}}
+\DeclareRobustCommand{\cqunumunit}[2]{\cquqty{#1}{#2}}
+\DeclareRobustCommand{\cquqtyraw}[2]{\mbox{#1\,#2}}
+
+
+%=====你可以在这里使用\RequirePackage[包选项]{包名称}导入想用的Package=======
+
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeXGyreTermesX}[Extension=.otf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic]}
+
+\usepackage[linesnumbered,ruled,vlined,resetcount,algochapter]{algorithm2e}
+\usepackage{dsfont}
+\usepackage{mathrsfs}
+
+\usepackage{multirow}
+
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{xparse}
+\usepackage{longtable}
+% 让 tabularx 的 X 列底层采用 m{} 列，实现单元格内容上下居中；
+% Y 列因此同时具备等宽、水平居中、垂直居中的效果。
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\newcolumntype{Y}{>{\centering\arraybackslash}X}
+
+%=========================================================
+% 论文表格命令模板化封装
+%=========================================================
+% 目标效果：
+%   1. 三线表总宽度与正文行宽一致；
+%   2. 使用 tabularx 的 Y 列实现多列等宽、单元格内容居中；
+%   3. 表格中西文字体优先 Times New Roman，缺失时回退到
+%      TeX Gyre Termes X，再缺失时回退到 TeX Gyre Termes；
+%   4. 表格正文按 10pt 字号、20pt 实际基线距排版；
+%   5. 通过 \cqubicaption{中文标题}{英文标题} 生成中英文双语表题。
+%
+% 注意：普通数值、单位和乘号建议使用文本模式，例如 2 m × 2 m、0.500 m。
+% 不建议写成 $2\,\mathrm{m}\times2\,\mathrm{m}$，否则数字会进入数学字体。
+\IfFontExistsTF{Times New Roman}
+  {\newfontfamily\cqutablelatinfont{Times New Roman}}
+  {\newfontfamily\cqutablelatinfont{TeXGyreTermesX}[
+      Extension=.otf,
+      UprightFont=*-Regular,
+      BoldFont=*-Bold,
+      ItalicFont=*-Italic,
+      BoldItalicFont=*-BoldItalic
+   ]}
+
+\newcommand{\cqutablefont}{%
+    % 隔离正文或其他环境中的 setspace 倍率，确保表格实际基线距为 20 pt。
+    \setstretch{1.0}%
+    \cqutablelatinfont
+    \fontsize{10pt}{20pt}\selectfont
+}
+
+\newcommand{\cqutablesetup}{%
+    \cqutablefont
+    % \fontsize 的第二个参数只控制段落/单元格内部的多行基线；
+    % tabular/longtable 的单行行高仍由数组支架控制。当前 10 pt 表格字
+    % 在 arraystretch=1 时实测相邻行基线为 12.6 pt，因此统一放大到 20 pt。
+    \renewcommand{\arraystretch}{1.5873015873}%
+}
+
+\newcommand{\cqubicaption}[2]{%
+    % 可选参数 [#1] 用于表格索引，使表格索引中只显示中文标题；
+    % 正文表题仍显示中英文双语标题。
+    \caption[#1]{#1\\
+    Table~\thetable\ #2}%
+}
+
+
+\newenvironment{cqutable}{%
+    \begin{table}[htbp]
+    \centering
+    \cqutablesetup
+}{%
+    \end{table}
+}
+
+% 非浮动分段表格：用于检测到长表格跨页且需要明确“续表”格式时。
+% 第一段使用 cquheretable，后续段使用 cqucontinuedtable；两段共用同一个表号。
+\NewDocumentEnvironment{cquheretable}{m m m}{%
+    \addvspace{\baselineskip}%
+    \begingroup
+    \centering
+    \cqutablesetup
+    \captionof{table}[#1]{#1\\Table~\thetable\ #2}\label{#3}%
+}{%
+    \endgroup
+    \addvspace{\baselineskip}%
+}
+\NewDocumentEnvironment{cqucontinuedtable}{m m}{%
+    \addvspace{\baselineskip}%
+    \begingroup
+    \centering
+    \cqutablesetup
+    \captionof*{table}{续表~\thetable\ #1\\Continued Table~\thetable\ #2}%
+}{%
+    \endgroup
+    \addvspace{\baselineskip}%
+}
+
+
+%=========================================================
+% 跨页长表格命令模板化封装
+%=========================================================
+% 用于篇幅较长、可能跨页的三线表。
+% 特点：
+%   1. 非浮动排版，从正文当前位置开始，不受 table 浮动体和 FloatBarrier 影响；
+%   2. 表格过长时自动跨页；
+%   3. 跨页后自动显示“续表 表号 中文题名 / Continued Table 表号 English Title”；
+%   4. 跨页后自动重复表头；
+%   5. 仍沿用 \cqutablesetup、等宽居中列、booktabs 三线表风格。
+%
+% 等宽列格式：*{列数}{Z{列数}}
+% 例如 6 列等宽居中：*{6}{Z{6}}
+%
+% 使用格式：
+% \begin{cqulongtable}
+% {tab:label}
+% {中文表题}
+% {English Title}
+% {*{6}{Z{6}}}
+% {表头1 & 表头2 & 表头3 & 表头4 & 表头5 & 表头6}
+% 数据1 & 数据2 & 数据3 & 数据4 & 数据5 & 数据6 \\
+% \end{cqulongtable}
+% 长表格等宽居中列。使用方式：6 列时写 *{6}{Z{6}}，4 列时写 *{4}{Z{4}}。
+% Z 列底层采用 m{}，使长表格单元格内容同时水平居中和垂直居中。
+\newcolumntype{Z}[1]{>{\centering\arraybackslash}m{\dimexpr(\textwidth-#1\dimexpr2\tabcolsep\relax)/#1\relax}}
+
+\NewDocumentEnvironment{cqulongtable}{m m m m +m}{%
+    % 长表格本身已有 longtable 的 \LTpre/\LTpost 间距；若再叠加模板外部
+    % \vspace，会造成表格（含 caption）与上下文之间出现两行以上空白。
+    % 因此在本封装内清零 longtable 默认前后间距，只保留一行正文基线距。
+    \par\addvspace{\baselineskip}% 与前文保持一行间距后接续排版，长表格仍在单个 longtable 内自然跨页
+    \begingroup
+    \cqutablesetup
+    \setlength{\LTpre}{0pt}% 避免与上方一行间距重复叠加
+    \setlength{\LTpost}{0pt}% 避免与下方一行间距重复叠加
+    \setlength{\LTleft}{0pt}% 长表格左边界与正文左边界对齐
+    \setlength{\LTright}{0pt}% 长表格右边界与正文右边界对齐
+    \begin{longtable}{#4}
+    % 可选参数 [#2] 用于表格索引，使表格索引中只显示中文标题；
+    % 正文长表格标题仍显示中英文双语标题。
+    \caption[#2]{#2\\Table~\thetable\ #3}\label{#1}\\
+    \toprule
+    #5\\
+    \midrule
+    \endfirsthead
+
+    % 续表标题直接使用 caption*，与普通表格标题/长表格首页标题共用 caption 包的
+    % 字号、行距、居中和题注到表格上边线的间距设置；避免使用额外 parbox/shortstack
+    % 造成续表标题视觉行距与表 3.1 不一致。
+    \caption*{续表~\thetable\ #2\\Continued Table~\thetable\ #3}\\
+    \toprule
+    #5\\
+    \midrule
+    \endhead
+
+    \bottomrule
+    \endfoot
+
+    \bottomrule
+    \endlastfoot
+}{%
+    \end{longtable}
+    \endgroup
+    \addvspace{\baselineskip}% 与后文只保持一行间距
+}
+
+\usepackage{graphicx}
+
+
+%=========================================================
+% 多子图排版模板化封装
+%=========================================================
+% 使用目标：
+%   1. 偶数个子图时，两两一排，左右各占半页并在各自区域内居中；
+%   2. 奇数个子图时，最后独立出来的一个子图在所在行居中显示；
+%   3. 子图 caption 的字号、行距、对齐方式继续使用本模板的 subcaption 设置；
+%   4. 图片、子图题注和主图题的格式与当前图 1.1 保持一致。
+%
+% 使用规则：
+%   - 一排两个子图：\cqusubfigpair{图1}{题注1}{标签1}{图2}{题注2}{标签2}
+%   - 奇数个子图最后一行：\cqusubfigsingle{图}{题注}{标签}
+%   - 多行子图之间：在两行命令之间写 \cqusubfigrowgap
+%   - 默认每个子图盒宽为 0.46\linewidth，图片宽为所在子图盒的 \linewidth。
+%   - 若需要局部调整宽度，可使用可选参数：
+%       \cqusubfigpair[0.46\linewidth][0.95\linewidth]{...}{...}{...}{...}{...}{...}
+%       \cqusubfigsingle[0.46\linewidth][0.95\linewidth]{...}{...}{...}
+\NewDocumentEnvironment{cqusubfigurefigure}{O{htbp}}{%
+    \begin{figure}[#1]
+    \centering
+}{%
+    \end{figure}
+}
+
+\NewDocumentCommand{\cqusubfigcell}{O{0.46\linewidth} O{\linewidth} m m m}{%
+    \begin{subfigure}[t]{#1}%
+      \centering
+      \includegraphics[width=#2]{#3}%
+      \caption{#4}%
+      \label{#5}%
+    \end{subfigure}%
+}
+
+\NewDocumentCommand{\cqusubfigpair}{O{0.46\linewidth} O{\linewidth} m m m m m m}{%
+    \par\noindent
+    \cqusubfigcell[#1][#2]{#3}{#4}{#5}%
+    \hfill
+    \cqusubfigcell[#1][#2]{#6}{#7}{#8}%
+    \par
+}
+
+\NewDocumentCommand{\cqusubfigsingle}{O{0.46\linewidth} O{\linewidth} m m m}{%
+    \par\noindent
+    \makebox[\linewidth][c]{%
+      \cqusubfigcell[#1][#2]{#3}{#4}{#5}%
+    }%
+    \par
+}
+
+\newcommand{\cqusubfigrowgap}{\par\vspace{0.5\cquunifiedbaselineskip}}
+
+
+
+
+%=========================================================
+% 论文伪代码算法环境模板化封装
+%=========================================================
+\RequirePackage{cqu-algorithm-fonts}
+% 使用说明：
+%   1. 算法原理、流程控制、递归/循环逻辑建议使用 algorithm2e 伪代码；
+%   2. 真实可运行的 Python/MATLAB/Stata/C++ 代码仍建议使用 cqucode 环境；
+%   3. algorithm2e 已在本文件顶部以 ruled、vlined、linesnumbered、algochapter 方式加载，
+%      因此算法编号会自动随章节编号，例如“算法 2.1”；
+%   4. 下面设置将算法标题、输入、输出、关键词统一中文化，并控制字号、行距和编号样式；
+%   5. 正文中推荐使用 cqualgorithm 环境，避免每次重复书写 algorithm、caption、KwIn、KwOut 等样式代码。
+\renewcommand{\algorithmcfname}{算法}
+\SetKwInput{KwIn}{输入}
+\SetKwInput{KwOut}{输出}
+\SetKw{KwTo}{至}
+\SetKw{KwRet}{返回}
+\SetKwProg{Fn}{函数}{：}{}
+\newcommand{\cqualgorithmcaptionfont}{\fontsize{10.5pt}{\cquunifiedbaselineskip}\selectfont\heiti}
+\SetAlCapFnt{\cqualgorithmcaptionfont}
+\SetAlCapNameFnt{\cqualgorithmcaptionfont}
+% ruled/algoruled 模式中，题注与其下方内容上框线的距离不受
+% \SetAlCapSkip 控制，而由 \interspacetitleruled 控制。3.8 pt
+% 可使英文副标题字形底部到框线的视觉净距与普通表格的 4.2 pt 基准一致。
+\setlength{\interspacetitleruled}{3.8pt}
+\SetAlgoNlRelativeSize{-1}
+\SetNlSty{textbf}{}{}
+\SetInd{0.45em}{0.9em}
+\DontPrintSemicolon
+\newcommand{\cqualgfont}{\fontsize{10.5pt}{\cquunifiedbaselineskip}\selectfont}
+
+% 统一伪代码环境。
+% 参数说明：
+%   可选参数 [#1]：浮动位置，默认 htbp；
+%   必选参数 {#2}：标签 label，例如 alg:quadtree-raem；
+%   必选参数 {#3}：算法标题；
+%   必选参数 {#4}：输入说明，对应 \KwIn；
+%   必选参数 {#5}：输出说明，对应 \KwOut。
+% 使用示例：
+%   \begin{cqualgorithm}{alg:example}{算法名称}{输入说明}{输出说明}
+%       初始化变量\;
+%       \If{判断条件}{执行操作\;}
+%       \KwRet{结果}
+%   \end{cqualgorithm}
+\NewDocumentEnvironment{cqualgorithm}{O{htbp} m m +m +m}{%
+    \begin{algorithm}[#1]
+    \cquAlgorithmFonts
+    \cqualgfont
+    \caption{#3}\label{#2}
+    \KwIn{#4}
+    \KwOut{#5}
+}{%
+    \end{algorithm}
+}
+
+%=========================================================
+% 论文代码块命令模板化封装
+%=========================================================
+% 真实代码清单样式参考 Tadashi-arXiv-2410.03210v1-LaTeX/main.tex。
+% 参考源码要点：
+%   1) 使用 listings 包；
+%   2) 全局设置 numbers=left、captionpos=b、keywordstyle=\bfseries；
+%   3) 代码清单使用 frame=lines，即仅保留上下横线；
+%   4) 行号用 \tiny 灰色字体，并位于横线外侧；
+%   5) 通过 escapeinside={/*@}{@*/} 在代码行内插入隐藏 \label，正文可引用具体行号；
+%   6) 正文引用方式类似 “Listing~\ref{lst:xx} line~\ref{ln:xx}”。
+% 本模板将其中文化为“代码清单 x.y 第 z 行”，并保持上下横线与正文版心对齐。
+%
+% 使用方法一：带编号、标题、标签的正式代码清单，推荐用于正文中需要引用的真实代码。
+%   \begin{cqulisting}[language=Python]{基于高程噪声方差的加权高程估计}{lst:mle-elevation}
+%   weights = 1.0 / (sigma_z_sq + 1e-6) /*@ \label{line:mle-weights} @*/
+%   elevation = np.sum(z * weights) / np.sum(weights) /*@ \label{line:mle-elevation} @*/
+%   \end{cqulisting}
+%
+% 使用方法二：无标题、无编号的普通代码块，适合很短且不需要正文引用的代码片段。
+%   \begin{cqucode}[language=Python]
+%   print("hello")
+%   \end{cqucode}
+%
+% 正文引用：
+%   \refcqulisting{lst:mle-elevation}
+%   \refcquline{line:mle-weights}
+%   \refcqulistingline{lst:mle-elevation}{line:mle-weights}
+%
+% 行标签说明：
+%   在代码行末尾写 /*@ \label{line:xxx} @*/ 即可给该行设置标签；
+%   该标记不会显示在 PDF 中，但可在正文中引用对应行号。
+\RequirePackage{xcolor}
+\RequirePackage{listings}
+\RequirePackage{upquote}
+
+\renewcommand{\lstlistingname}{代码清单}
+\renewcommand{\lstlistlistingname}{代码清单目录}
+\makeatletter
+\AtBeginDocument{%
+  \@addtoreset{lstlisting}{chapter}%
+  \def\thelstlisting{\thechapter.\arabic{lstlisting}}%
+}
+% 保持 @ 为字母，兼容本模板后续内部命令定义。
+
+% 覆盖类文件中的题注字体定义，确保图题、表题、子图题注、代码清单题注等双语题注的行距为 20 pt。
+\DeclareCaptionLabelFormat{cqu}{{\cqucaptionfont #1~#2}}
+\DeclareCaptionLabelSeparator{cqu}{\hspace{0.5\ccwd}}
+\DeclareCaptionFont{cqu}{\cqucaptionfont}
+\captionsetup{labelformat=cqu,labelsep=cqu,font=cqu,justification=centerlast,singlelinecheck=true}
+% 图题、表题与对象之间不再叠加 caption 默认距离；实际行高由题注自身 20 pt 基线距控制。
+\captionsetup[figure]{position=bottom,aboveskip=0bp,belowskip=0bp}
+\captionsetup[table]{position=top,aboveskip=0bp,belowskip=0bp}
+\captionsetup[longtable]{position=top,aboveskip=0bp,belowskip=0bp}
+% 子图题注同样采用五号字、20 pt 基线距；图片与 (a)(b) 标题之间不额外叠加默认 skip。
+\captionsetup[subfigure]{font=cqu,labelformat=simple,labelsep=space,justification=centering,singlelinecheck=true,skip=0bp,belowskip=0bp}
+\captionsetup[subtable]{font=cqu,labelformat=simple,labelsep=space,justification=centering,singlelinecheck=true,skip=0bp,belowskip=0bp}
+\renewcommand{\thesubfigure}{(\alph{subfigure})}
+\renewcommand{\thesubtable}{(\alph{subtable})}
+% 浮动体整体（图片/表格及其各级 caption）与前后正文之间保留模板原有的约 20 bp 空白；
+% 图片内部与各级 caption 之间仍由 caption/subcaption 参数控制，不再叠加额外空白。
+\setlength{\textfloatsep}{20bp plus 2bp minus 2bp}
+\setlength{\intextsep}{20bp plus 2bp minus 2bp}
+\setlength{\floatsep}{20bp plus 2bp minus 2bp}
+
+% 代码清单 caption 复刻当前普通表题（以表 3.1 为视觉基准）：
+% 由于 listings/captionof 的双行 caption 在不同字号基线距下容易把英文题名
+% 与代码上边线挤在一起，这里不用 listings 自带题注机制，而是在模板层
+% 手动步进 lstlisting 计数器，并用 tabular 复刻表 3.1 的双行题注。
+% 视觉目标：中文题名、英文题名、代码清单上边线的间距与表 3.1
+% 的“中文表题、英文表题、表格上边线”一致。
+\newcommand{\cqulistingcaptionfont}{\fontsize{10.5pt}{\cquunifiedbaselineskip}\selectfont\rmfamily\songti}
+\newlength{\cqulistingcaptionruleskip}
+% listings 的 frame=lines 会吞掉一部分普通垂直空白；14.7 pt 是按最终 PDF
+% 坐标校准后的补偿值，使英文副标题字形底部到代码上框线的净距约为 4.2 pt，
+% 与普通表格英文副标题到 \toprule 的距离一致。
+\setlength{\cqulistingcaptionruleskip}{14.7pt}
+\newcommand{\cqulistingtitleblock}[2]{%
+  \begin{tabular}{@{}c@{}}
+    #1\\
+    #2
+  \end{tabular}%
+}
+\newcommand{\cqulistingbicaption}[3]{%
+  \refstepcounter{lstlisting}%
+  \label{#3}%
+  \addcontentsline{lol}{lstlisting}{\protect\numberline{\thelstlisting}#1}%
+  {\cqulistingcaptionfont\centering
+    \cqulistingtitleblock
+      {代码清单\thelstlisting\ #1}
+      {Listing~\thelstlisting\ #2}\par}%
+}
+
+\definecolor{cqucodeframe}{RGB}{45,45,45}
+\definecolor{cqucodelinenumber}{RGB}{128,128,128}
+\definecolor{cqucodekeyword}{RGB}{0,0,0}
+
+% 参考 Tadashi 源码的比例：正文:代码:行号 = 10pt:9pt:6pt。
+% 本模板正文为小四号（约 12.045pt），按比例换算得到：
+% 代码正文约 10.84pt，行号约 7.23pt。
+% 代码正文基线距统一采用 20pt，以满足全文各处行距一致的要求。
+\newcommand{\cqulistingcodefontsize}{\fontsize{10.84pt}{\cquunifiedbaselineskip}\selectfont}
+\newcommand{\cqulistingnumberfontsize}{\fontsize{7.23pt}{\cquunifiedbaselineskip}\selectfont}
+
+\IfFontExistsTF{TeX Gyre Cursor}
+  {\newfontfamily\cqucodefont{TeX Gyre Cursor}}
+  {\IfFontExistsTF{DejaVu Sans Mono}
+    {\newfontfamily\cqucodefont{DejaVu Sans Mono}}
+    {\newfontfamily\cqucodefont{Latin Modern Mono}}}
+
+% 与 Tadashi 源码的 listings 设置保持一致：白底、上下线、灰色行号、关键词加粗。
+% 为适配中文学位论文，本模板保留可通过可选参数覆盖的能力，例如：
+%   \begin{cqulisting}[language=Python,basicstyle=\cqucodefont\footnotesize]{中文标题}{English Title}{标签}
+%   \begin{cqulisting}[language=Python,breaklines=true]{中文标题}{English Title}{标签}
+\lstdefinestyle{cqulistingstyle}{%
+    basicstyle=\cqucodefont\cqulistingcodefontsize,
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    upquote=true,
+    breakatwhitespace=false,
+    breaklines=false,
+    tabsize=4,
+    numbers=left,
+    numberstyle=\cqulistingnumberfontsize\color{cqucodelinenumber},
+    stepnumber=1,
+    frame=lines,
+    framerule=0.5pt,
+    framesep=3pt,
+    rulecolor=\color{cqucodeframe},
+    backgroundcolor=\color{white},
+    xleftmargin=0pt,
+    framexleftmargin=0pt,
+    captionpos=t,
+    abovecaptionskip=0pt,
+    belowcaptionskip=0pt,
+    aboveskip=0pt,
+    belowskip=0pt,
+    keywordstyle=\bfseries\color{cqucodekeyword},
+    commentstyle=,
+    stringstyle=,
+    escapeinside={/*@}{@*/}
+}
+
+% 正式代码清单：默认作为浮动体处理，便于和图表一样由 LaTeX 自动排版。
+% 使用格式：
+%   \begin{cqulisting}[language=Python]{中文标题}{English Title}{lst:label}
+%   ...
+%   \end{cqulisting}
+% 其中中文标题进入代码清单目录，正文中显示双语标题：
+%   代码清单 X.X 中文标题
+%   Listing X.X English Title
+% 如需固定当前位置，可写 [language=Python,floatplacement=h] 或配合 FloatBarrier 使用。
+\lstnewenvironment{cqulisting}[4][]{%
+    % 代码清单题注不再使用 listings 自带 caption，改用 caption/captionof 机制，
+    % 使“代码清单/Listing”双语标题的字号、行距和上下距离与普通表格标题
+    % （例如表 3.1）完全一致。
+    \addvspace{\baselineskip}%
+    \begingroup
+    \centering
+    \cqulistingbicaption{#2}{#3}{#4}%
+    \vspace{\cqulistingcaptionruleskip}%
+    \lstset{style=cqulistingstyle,#1}%
+}{%
+    \endgroup
+    \addvspace{\baselineskip}%
+}
+
+% 普通代码块：无标题、无编号、不浮动，适合短代码或不需要引用的片段。
+\lstnewenvironment{cqucode}[1][]{%
+    \lstset{style=cqulistingstyle,numbers=left,#1}%
+}{}
+
+\newcommand{\refcqulisting}[1]{代码清单~\ref{#1}}
+\newcommand{\refcquline}[1]{第~\ref{#1}~行}
+\newcommand{\refcqulistingline}[2]{代码清单~\ref{#1}~第~\ref{#2}~行}
+
+\newcommand{\cquinlinecode}[1]{\texttt{#1}}
+
+% 跨页代码清单模板。
+% 当代码清单较长、普通 cqulisting 浮动体无法完整放入单页时，使用 cqulonglisting。
+% 该环境使用可断页的 tcolorbox + listings；首页显示“代码清单 x.y”，后续页自动显示“续代码清单 x.y”，
+% 标题文字、英文副标题、字号和居中方式与表格双语题注保持一致。
+% 用法：\begin{cqulonglisting}[language=Python]{中文标题}{English Title}{lst:label} ... \end{cqulonglisting}
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{breakable,listings,skins}
+\newtcblisting[use counter*=lstlisting]{cqulonglisting}[4][]{%
+  enhanced,
+  breakable,
+  listing only,
+  listing engine=listings,
+  listing options={style=cqulistingstyle,#1},
+  colback=white,
+  colframe=white,
+  boxrule=0pt,
+  arc=0pt,
+  outer arc=0pt,
+  left=0pt,
+  right=0pt,
+  top=0pt,
+  bottom=0pt,
+  boxsep=0pt,
+  before skip=\cquunifiedbaselineskip,
+  after skip=\cquunifiedbaselineskip,
+  title={\cqulistingtitleblock{代码清单~\thetcbcounter\ #2}{Listing~\thetcbcounter\ #3}},
+  title after break={\cqulistingtitleblock{续代码清单~\thetcbcounter\ #2}{Continued Listing~\thetcbcounter\ #3}},
+  fonttitle=\cqulistingcaptionfont\centering,
+  coltitle=black,
+  colbacktitle=white,
+  % 复刻表格题注：使用与普通代码清单相同的校准净距。
+  attach title to upper={\par\vspace{\cqulistingcaptionruleskip}},
+  label={#4},
+}
+
+
+% ===== 自动浮动屏障（模板化设置）=====
+% 功能：避免 figure/table/algorithm/cqulisting 等浮动体出现在其源码位置之前，
+%       且避免后续正文越过这些浮动体。
+% 使用方法：正常写 \begin{figure}、\begin{table}、\begin{cqualgorithm}
+%           或 \begin{cqulisting} 即可，不需要手动写 \FloatBarrier。
+% 如某处连续图、表、算法或代码清单导致空白过大，可局部使用
+% \cquDisableAutoFloatBarrier 关闭，之后用 \cquEnableAutoFloatBarrier 恢复。
+\usepackage{flafter}   % 禁止浮动体出现在其源码之前
+\usepackage{placeins}  % 提供 \FloatBarrier
+\usepackage{etoolbox}  % 提供环境前后钩子
+
+\newif\ifcquAutoFloatBarrier
+\cquAutoFloatBarriertrue
+\newcommand{\cquEnableAutoFloatBarrier}{\cquAutoFloatBarriertrue}
+\newcommand{\cquDisableAutoFloatBarrier}{\cquAutoFloatBarrierfalse}
+\newcommand{\cquFloatBarrier}{\ifcquAutoFloatBarrier\par\FloatBarrier\fi}
+
+% 图、表浮动体
+\BeforeBeginEnvironment{figure}{\cquFloatBarrier}
+\AfterEndEnvironment{figure}{\cquFloatBarrier}
+\BeforeBeginEnvironment{table}{\cquFloatBarrier}
+\AfterEndEnvironment{table}{\cquFloatBarrier}
+% 星号图、表浮动体兼容
+\BeforeBeginEnvironment{figure*}{\cquFloatBarrier}
+\AfterEndEnvironment{figure*}{\cquFloatBarrier}
+\BeforeBeginEnvironment{table*}{\cquFloatBarrier}
+\AfterEndEnvironment{table*}{\cquFloatBarrier}
+
+% 伪代码算法浮动体：兼容模板封装 cqualgorithm 和原生 algorithm2e 的 algorithm 环境。
+\BeforeBeginEnvironment{cqualgorithm}{\cquFloatBarrier}
+\AfterEndEnvironment{cqualgorithm}{\cquFloatBarrier}
+\BeforeBeginEnvironment{algorithm}{\cquFloatBarrier}
+\AfterEndEnvironment{algorithm}{\cquFloatBarrier}
+
+% 代码清单浮动体：兼容模板封装 cqulisting 和原生 listings 的 lstlisting 环境。
+% cqucode 为非浮动普通代码块，不加入 FloatBarrier，以免短代码片段产生不必要空白。
+\BeforeBeginEnvironment{cqulisting}{\cquFloatBarrier}
+\AfterEndEnvironment{cqulisting}{\cquFloatBarrier}
+\BeforeBeginEnvironment{lstlisting}{\cquFloatBarrier}
+\AfterEndEnvironment{lstlisting}{\cquFloatBarrier}
+% ==========================================
+
+
+% ===== 浮动页顶部对齐设置 =====
+% 当 FloatBarrier 迫使表格/图片无法留在当前页而单独进入下一页时，
+% LaTeX 可能按浮动页机制排版。这里统一将浮动页中的第一个浮动体
+% 放在正文版心顶部，而不是在页面垂直方向居中。
+% 这样表格 3.1 这类放不下当前页的表格跳到下一页时，将从页面上端开始显示。
+\makeatletter
+\newcommand{\cqutopalignfloatpage}{%
+  \setlength{\@fptop}{0bp}%
+  \setlength{\@fpsep}{20bp plus 2bp minus 2bp}%
+  \setlength{\@fpbot}{0bp plus 1fil}%
+}
+\AtBeginDocument{\cqutopalignfloatpage}
+\makeatother
+
+\usepackage{amsmath}
+\usepackage{subeqnarray}
+\usepackage{cases}
+
+\usepackage{dutchcal}
+\usepackage{xeCJK}
+
+\usepackage{lastpage} % 导入lastpage宏包
+
+\usepackage{titlesec}
+\RequirePackage{xparse}
+
+% 调整间距
+\titlespacing*{\chapter}{0pt}{-50pt}{40pt}
+% titlesec 接管 sectioning 命令后，\ctexset{subsection} 中的
+% beforeskip/afterskip 不再是本模板三级标题垂直间距的可靠控制点。
+% 正文实际基线距为 20 pt；三级标题本身采用 14 pt 黑体。经 PDF 文本
+% 基线矩阵校准，标题前补偿 3.2 pt、标题后不附加额外间距，可使
+% “上行正文→三级标题”和“三级标题→下行正文”的实际基线距均为 20 pt。
+% 这里必须使用固定长度，避免 flushbottom 在不同页面拉伸橡皮间距。
+\newlength{\cquSubsectionBeforeAdjustment}
+\newlength{\cquSubsectionAfterAdjustment}
+\setlength{\cquSubsectionBeforeAdjustment}{3.2pt}
+\setlength{\cquSubsectionAfterAdjustment}{0pt}
+\titlespacing*{\subsection}{0pt}
+  {\cquSubsectionBeforeAdjustment}
+  {\cquSubsectionAfterAdjustment}
+
+% 目录格式设置
+\usepackage{tocloft}
+% 目录格式参照 My-Doctoral-Dissertation 模板；仅保留本模板统一 20 pt 行距机制。
+% 参考模板中章/节/小节分别采用四号粗体、五号粗体、五号常规体；缩进和编号宽度如下。
+% 说明：\zihao 会同时改变基线距，因此这里用等价字号 + \cquunifiedbaselineskip 复刻视觉格式并保留统一行距。
+\newcommand{\cquTocChapterFont}{\bfseries\fontsize{14.05pt}{\cquunifiedbaselineskip}\selectfont}
+\newcommand{\cquTocSectionFont}{\bfseries\fontsize{10.54pt}{\cquunifiedbaselineskip}\selectfont}
+\newcommand{\cquTocSubsectionFont}{\fontsize{10.54pt}{\cquunifiedbaselineskip}\selectfont}
+\newcommand{\cquTocPageFont}{\normalfont\fontsize{10.54pt}{\cquunifiedbaselineskip}\selectfont}
+\newcommand{\cquTocDotFont}{\normalfont\fontsize{10.54pt}{\cquunifiedbaselineskip}\selectfont}
+% 行距不采用参考模板中的额外章间距，防止破坏 20 pt 统一行距。
+\setlength{\cftbeforechapskip}{0pt}
+% 设置一级标题的字体样式
+\renewcommand{\cftchapfont}{\cquTocChapterFont}
+% 设置二级标题的字体样式
+\renewcommand{\cftsecfont}{\cquTocSectionFont}
+\renewcommand{\cftsecindent}{12bp}
+% 设置三级标题的字体样式和缩进
+\renewcommand{\cftsubsecfont}{\cquTocSubsectionFont}
+\renewcommand{\cftsubsecindent}{25bp}
+% 设置章标题的编号宽度
+\setlength{\cftchapnumwidth}{0em} 
+% 设置章标题的编号和标题之间的间距
+\renewcommand{\cftchapaftersnum}{\hspace{1em}} 
+% 设置二级标题的编号宽度
+\setlength{\cftsecnumwidth}{0em} 
+% 设置二级标题的编号和标题之间的间距
+\renewcommand{\cftsecaftersnum}{\hspace{1em}} 
+% 设置三级标题的编号宽度
+\setlength{\cftsubsecnumwidth}{0em} 
+% 设置三级标题的编号和标题之间的间距
+\renewcommand{\cftsubsecaftersnum}{\hspace{1em}} 
+% 设置页码字体：参考模板页码为常规字重，并不随章标题放大。
+% 这里统一为五号常规体，使页码大小与参考模板视觉一致，同时保留 20 pt 行距。
+\renewcommand{\cftchappagefont}{\cquTocPageFont}
+\renewcommand{\cftsecpagefont}{\cquTocPageFont}
+\renewcommand{\cftsubsecpagefont}{\cquTocPageFont}
+
+% 目录点线格式：参考模板使用连续点线。为避免不同中文字体中省略号 glyph 宽度导致点线疏密不一致，
+% 统一使用英文句点作为 leader，并将章/节/小节点线设置为相同格式。
+\renewcommand{\cftdot}{.}
+\renewcommand{\cftdotsep}{0.8}
+\renewcommand{\cftchapdotsep}{\cftdotsep}
+\renewcommand{\cftchapleader}{\cquTocDotFont\cftdotfill{\cftchapdotsep}}
+\renewcommand{\cftsecleader}{\cquTocDotFont\cftdotfill{\cftdotsep}}
+\renewcommand{\cftsubsecleader}{\cquTocDotFont\cftdotfill{\cftdotsep}}
+
+\usepackage{titletoc} % 引入 titletoc 宏包
+
+
+%=========================================================
+% 前置部分行距统一控制：摘要、目录、索引、主要符号对照表、缩略语对照表
+%=========================================================
+% 摘要正文继承 \normalsize，即 12pt / \cquunifiedbaselineskip。
+% 目录、插图索引、表格索引、符号/缩略语对照表显式采用 20 pt 实际基线距。
+\AtBeginDocument{\cqudisplaymathspacing\cquieeemathposition\setlength{\parskip}{0pt}}
+% 在常用显示公式环境内采用 IEEE/工科期刊式 display math 间距；环境结束后恢复正文 20 pt 行距。
+\AtBeginEnvironment{equation}{\cquformulalinespacing\cquieeemathposition}
+\AtBeginEnvironment{align}{\cquformulalinespacing\cquieeemathposition}
+\AtBeginEnvironment{gather}{\cquformulalinespacing\cquieeemathposition}
+\AtBeginEnvironment{multline}{\cquformulalinespacing\cquieeemathposition}
+\AtBeginEnvironment{equation*}{\cquformulalinespacing\cquieeemathposition}
+\AtBeginEnvironment{align*}{\cquformulalinespacing\cquieeemathposition}
+\AtBeginEnvironment{gather*}{\cquformulalinespacing\cquieeemathposition}
+\AtBeginEnvironment{multline*}{\cquformulalinespacing\cquieeemathposition}
+\AfterEndEnvironment{equation}{\cqunormallinespacing\setlength{\parskip}{0pt}}
+\AfterEndEnvironment{align}{\cqunormallinespacing\setlength{\parskip}{0pt}}
+\AfterEndEnvironment{gather}{\cqunormallinespacing\setlength{\parskip}{0pt}}
+\AfterEndEnvironment{multline}{\cqunormallinespacing\setlength{\parskip}{0pt}}
+\AfterEndEnvironment{equation*}{\cqunormallinespacing\setlength{\parskip}{0pt}}
+\AfterEndEnvironment{align*}{\cqunormallinespacing\setlength{\parskip}{0pt}}
+\AfterEndEnvironment{gather*}{\cqunormallinespacing\setlength{\parskip}{0pt}}
+\AfterEndEnvironment{multline*}{\cqunormallinespacing\setlength{\parskip}{0pt}}
+
+\makeatletter
+\RenewDocumentEnvironment{denotation}{O{20mm} O{30mm}}{%
+  \chapter*{\heiti\cqu@denotation@name}%
+  \chaptermark{\cqu@denotation@name}\cqu@fixhead
+  \cqufrontmatterlistfont
+  \begin{cqu@denotation}[labelindent=#1,labelwidth=#2,]
+}{%
+  \end{cqu@denotation}%
+}
+\RenewDocumentEnvironment{abbreviate}{O{20mm} O{30mm}}{%
+  \chapter*{\heiti\cqu@abbreviate@name}%
+  \chaptermark{\cqu@abbreviate@name}\cqu@fixhead
+  \cqufrontmatterlistfont
+  \begin{cqu@abbreviate}[labelindent=#1,labelwidth=#2,]
+}{%
+  \end{cqu@abbreviate}%
+}
+\titlecontents{figure}
+  [0pt] % 左边距
+  {\cqufrontmatterlistfont 图~\parskip0pt\parindent0pt} % 字体设置和行距
+  {\thecontentslabel\enspace} % 编号
+  {}
+  {\titlerule*[0.3pc]{.}\contentspage}
+  
+\titlecontents{table}
+  [0pt] % 左边距
+  {\cqufrontmatterlistfont 表~\parskip0pt\parindent0pt} % 字体设置和行距
+  {\thecontentslabel\enspace} % 编号
+  {}
+  {\titlerule*[0.3pc]{.}\contentspage}
+  
+% 消除章节之间的间距
+\newcommand{\removelofgap}{\addtocontents{lof}{\vspace{-10pt}}}
+\newcommand{\removelotgap}{\addtocontents{lot}{\vspace{-10pt}}}
+
+\usepackage{tocloft}
+% 设置 listoffigures 和 listoftables 标题字体为三号黑体；统一使用模板黑体。
+% 说明：不再强制探测/加载 SimHei，避免 Overleaf 或本地缺少 SimHei 时反复查找字体导致编译卡顿。
+\newcommand{\cquindexheiti}{\heiti}
+\renewcommand{\cftloftitlefont}{\centering\cquindexheiti\fontsize{16}{20}\selectfont\hspace*{\fill}}
+\renewcommand{\cftlottitlefont}{\centering\cquindexheiti\fontsize{16}{20}\selectfont\hspace*{\fill}}
+
+% 在 listoffigures 和 listoftables 标题前后各空一行。tocloft 中这些量是长度，用 \setlength 更稳定。
+% 参考模板在标题后留有明显空行；这里将标题后的距离设为 1.6 个基线，避免 Overleaf 中被压缩。
+\setlength{\cftbeforeloftitleskip}{\baselineskip} % 标题前空一行
+\setlength{\cftafterloftitleskip}{1.6\baselineskip} % 标题后空一行
+\setlength{\cftbeforelottitleskip}{\baselineskip} % 标题前空一行
+\setlength{\cftafterlottitleskip}{1.6\baselineskip} % 标题后空一行
+
+% 统一节标题编号与标题文字的字体、字号，避免编号和中文标题由不同字体产生视觉基线偏差。
+% 具体标题正文中只保留微调用的 \hspace，不再重复设置 \heiti/\zihao。
+%
+% 【手动微调 section/subsection 数字编号基线】
+% 下面两个长度专门用于手动调节“1.1”“1.1.1”等数字编号的上下位置。
+% 默认 0ex 表示回滚到上一版效果，不做额外上下移动。
+% 使用方法：
+%   数字编号想下移：把 0ex 改成负值，例如 -0.03ex、-0.05ex、-0.08ex；
+%   数字编号想上移：把 0ex 改成正值，例如  0.03ex、 0.05ex。
+% 建议每次只改 0.02ex--0.03ex，然后重新编译查看效果。
+\newcommand{\cquSectionNumberBaselineAdjust}{-0.5pt}
+\newcommand{\cquSubsectionNumberBaselineAdjust}{-0.5pt}
+% 标题跨行悬挂对齐：当章/节/小节标题因过长自动换行时，
+% 第二行及后续行与第一行标题文字左端对齐，而不是回到编号左端。
+% 编号与标题之间的距离统一由 aftername 控制，正文标题内容本身不再用负 \hspace 手动平移，
+% 以免破坏跨行标题的悬挂缩进基准。
+\newcommand{\cquHeadingLabelSep}{0.5em}
+\ctexset{
+  chapter = {
+    hang = true,
+    aftername = {\hspace{\cquHeadingLabelSep}}
+  },
+  section = {
+    format = {\heiti\zihao{-3}\selectfont},
+    hang = true,
+    aftername = {\hspace{\cquHeadingLabelSep}},
+    number = {\raisebox{\cquSectionNumberBaselineAdjust}{\ifcqu@liberalformat\parenthesesthis{\chinese{section}}\else\thesection\fi}}
+  },
+  subsection = {
+    format = {\heiti\zihao{4}\selectfont},
+    hang = true,
+    aftername = {\hspace{\cquHeadingLabelSep}},
+    number = {\raisebox{\cquSubsectionNumberBaselineAdjust}{\ifcqu@liberalformat\arabic{subsection}\else\thesubsection\fi}}
+  }
+}
+
+
+
+%=========================================================
+% 论文标题命令模板化封装
+%=========================================================
+% 目的：以后正文中不再需要手写如下冗长格式：
+%   \\chapter[\\hspace{0pt}标题]{{\\heiti\\zihao{3}\\hspace{-5pt}标题}}
+%   \\section[\\hspace{-2pt}标题]{\\hspace{-8pt}标题}
+%   \\subsection[\\hspace{-2pt}标题]{\\hspace{-8pt}标题}
+%
+% 现在可直接写：
+%   \\chapter[标题]
+%   \\section[标题]
+%   \\subsection[标题]
+%
+% 同时仍兼容标准 LaTeX 写法：
+%   \\chapter{标题}
+%   \\chapter[目录短标题]{正文长标题}
+%   \\section{标题}
+%   \\section[目录短标题]{正文长标题}
+%
+% 如需调整标题的水平位置，只改下面这些参数即可。
+% 注意：正文标题不要再用负 \hspace 平移；否则长标题自动换行时，第二行会
+% 与 LaTeX/CTeX 计算的悬挂缩进基准不一致，造成跨行标题不齐。
+\newcommand{\cquChapterTocHspace}{0pt}
+\newcommand{\cquChapterTitleHspace}{0pt}
+\newcommand{\cquSectionTocHspace}{0pt}
+\newcommand{\cquSectionTitleHspace}{0pt}
+\newcommand{\cquSubsectionTocHspace}{0pt}
+\newcommand{\cquSubsectionTitleHspace}{0pt}
+
+\newcommand{\cquFormatChapterTocTitle}[1]{\hspace{\cquChapterTocHspace}#1}
+\newcommand{\cquFormatChapterPrintTitle}[1]{{\heiti\zihao{3}\hspace{\cquChapterTitleHspace}#1}}
+\newcommand{\cquFormatSectionTocTitle}[1]{\hspace{\cquSectionTocHspace}#1}
+\newcommand{\cquFormatSectionPrintTitle}[1]{\hspace{\cquSectionTitleHspace}#1}
+\newcommand{\cquFormatSubsectionTocTitle}[1]{\hspace{\cquSubsectionTocHspace}#1}
+\newcommand{\cquFormatSubsectionPrintTitle}[1]{\hspace{\cquSubsectionTitleHspace}#1}
+
+\let\cqu@originchapter\chapter
+\let\cqu@originsection\section
+\let\cqu@originsubsection\subsection
+
+\RenewDocumentCommand{\chapter}{s o g}{%
+  \IfBooleanTF{#1}{%
+    \IfNoValueTF{#3}{%
+      \IfNoValueTF{#2}{\cqu@originchapter*{}}{\cqu@originchapter*{\cquFormatChapterPrintTitle{#2}}}%
+    }{\cqu@originchapter*{\cquFormatChapterPrintTitle{#3}}}%
+  }{%
+    \IfNoValueTF{#3}{%
+      \IfNoValueTF{#2}{%
+        \cqu@originchapter{}\removelofgap\removelotgap%
+      }{%
+        \cqu@originchapter[\cquFormatChapterTocTitle{#2}]{\cquFormatChapterPrintTitle{#2}}\removelofgap\removelotgap%
+      }%
+    }{%
+      \IfNoValueTF{#2}{%
+        \cqu@originchapter[\cquFormatChapterTocTitle{#3}]{\cquFormatChapterPrintTitle{#3}}\removelofgap\removelotgap%
+      }{%
+        \cqu@originchapter[\cquFormatChapterTocTitle{#2}]{\cquFormatChapterPrintTitle{#3}}\removelofgap\removelotgap%
+      }%
+    }%
+  }%
+}
+
+\RenewDocumentCommand{\section}{s o g}{%
+  \IfBooleanTF{#1}{%
+    \IfNoValueTF{#3}{%
+      \IfNoValueTF{#2}{\cqu@originsection*{}}{\cqu@originsection*{\cquFormatSectionPrintTitle{#2}}}%
+    }{\cqu@originsection*{\cquFormatSectionPrintTitle{#3}}}%
+  }{%
+    \IfNoValueTF{#3}{%
+      \IfNoValueTF{#2}{%
+        \cqu@originsection{}%
+      }{%
+        \cqu@originsection[\cquFormatSectionTocTitle{#2}]{\cquFormatSectionPrintTitle{#2}}%
+      }%
+    }{%
+      \IfNoValueTF{#2}{%
+        \cqu@originsection[\cquFormatSectionTocTitle{#3}]{\cquFormatSectionPrintTitle{#3}}%
+      }{%
+        \cqu@originsection[\cquFormatSectionTocTitle{#2}]{\cquFormatSectionPrintTitle{#3}}%
+      }%
+    }%
+  }%
+}
+
+\RenewDocumentCommand{\subsection}{s o g}{%
+  \IfBooleanTF{#1}{%
+    \IfNoValueTF{#3}{%
+      \IfNoValueTF{#2}{\cqu@originsubsection*{}}{\cqu@originsubsection*{\cquFormatSubsectionPrintTitle{#2}}}%
+    }{\cqu@originsubsection*{\cquFormatSubsectionPrintTitle{#3}}}%
+  }{%
+    \IfNoValueTF{#3}{%
+      \IfNoValueTF{#2}{%
+        \cqu@originsubsection{}%
+      }{%
+        \cqu@originsubsection[\cquFormatSubsectionTocTitle{#2}]{\cquFormatSubsectionPrintTitle{#2}}%
+      }%
+    }{%
+      \IfNoValueTF{#2}{%
+        \cqu@originsubsection[\cquFormatSubsectionTocTitle{#3}]{\cquFormatSubsectionPrintTitle{#3}}%
+      }{%
+        \cqu@originsubsection[\cquFormatSubsectionTocTitle{#2}]{\cquFormatSubsectionPrintTitle{#3}}%
+      }%
+    }%
+  }%
+}
+
+% 更稳妥的显式命令（可选）：
+%   \cquchapter{标题}、\cqusection{标题}、\cqusubsection{标题}
+\NewDocumentCommand{\cquchapter}{m}{\chapter[#1]}
+\NewDocumentCommand{\cqusection}{m}{\section[#1]}
+\NewDocumentCommand{\cqusubsection}{m}{\subsection[#1]}
+
+\usepackage{setspace}
+
+
+%=========================================================
+% 正文编号段落环境模板化封装
+%=========================================================
+% 背景：Word 初稿迁移到 LaTeX 时，模型容易把正文中的“1.、2.、3.”
+% 编号段落转换为默认 enumerate。LaTeX 默认 enumerate 偏列表风格，
+% 编号左边界、正文悬挂缩进和上下间距容易与中文论文正文不一致。
+%
+% 本节提供两层保障：
+%   1. 推荐主动使用 cquenum 环境表示正文编号段落；
+%   2. 对默认 enumerate 做兜底重设，即使 Word 转 LaTeX 时误用了
+%      enumerate，也尽量保持编号段落与正文段首缩进一致。
+%
+% 使用示例：
+%   \begin{cquenum}
+%     \item \cqufunc{ransac_ground_segmentation()}：用于 RANSAC 地面点分割；
+%     \item \cqufunc{mle_elevation_estimation()}：根据点云高程噪声权重计算网格高程；
+%   \end{cquenum}
+%
+% 代码/函数名行内显示命令：可直接写下划线，不必手动转义为 \_。
+\DeclareRobustCommand{\cqufunc}[1]{\texttt{\detokenize{#1}}}
+
+% 正文编号段落：推荐在正文中使用。
+\newlist{cquenum}{enumerate}{3}
+% 编号与正文之间的距离：约等于一个半角空格。
+% 原先固定 labelwidth=2.2em 会导致 “1.” 与正文首字距离过远；
+% 这里改为按照实际编号宽度计算 labelwidth，再用 labelsep 控制编号点号后的空白。
+\newlength{\cquenumlabelsep}
+\setlength{\cquenumlabelsep}{0.5em}
+
+\setlist[cquenum,1]{
+  label=\arabic*.,
+  align=left,
+  labelindent=\parindent,
+  labelwidth=\widthof{9.},
+  labelsep=\cquenumlabelsep,
+  leftmargin=!,
+  itemindent=0pt,
+  listparindent=\parindent,
+  topsep=0pt,
+  partopsep=0pt,
+  parsep=0pt,
+  itemsep=0pt,
+  before={\setstretch{1.0}\normalsize}
+}
+\setlist[cquenum,2]{
+  label=(\arabic*),
+  align=left,
+  labelindent=\parindent,
+  labelwidth=\widthof{(9)},
+  labelsep=\cquenumlabelsep,
+  leftmargin=!,
+  itemindent=0pt,
+  listparindent=\parindent,
+  topsep=0pt,
+  partopsep=0pt,
+  parsep=0pt,
+  itemsep=0pt,
+  before={\setstretch{1.0}\normalsize}
+}
+\setlist[cquenum,3]{
+  label=\alph*),
+  align=left,
+  labelindent=\parindent,
+  labelwidth=\widthof{a)},
+  labelsep=\cquenumlabelsep,
+  leftmargin=!,
+  itemindent=0pt,
+  listparindent=\parindent,
+  topsep=0pt,
+  partopsep=0pt,
+  parsep=0pt,
+  itemsep=0pt,
+  before={\setstretch{1.0}\normalsize}
+}
+
+% 默认 enumerate 兜底设置：
+% 防止 Word 转 LaTeX 时自动生成 enumerate 后版式跑偏。
+% 与 cquenum 一级编号保持一致：编号点号后仅保留约一个半角空格。
+\setlist[enumerate,1]{
+  label=\arabic*.,
+  align=left,
+  labelindent=\parindent,
+  labelwidth=\widthof{9.},
+  labelsep=\cquenumlabelsep,
+  leftmargin=!,
+  itemindent=0pt,
+  listparindent=\parindent,
+  topsep=0pt,
+  partopsep=0pt,
+  parsep=0pt,
+  itemsep=0pt,
+  before={\setstretch{1.0}\normalsize}
+}
+
+
+%=====以及定义你自己的功能和常量=======
+\newcommand{\speakyourlove}[1][Mom]{\emph{#1, I Love You!}} 
+% 晶向指数支持，如果需要请取消下面两行注释：
+% \RequirePackage{miller}
+% \pretocmd{\hkl}{{ }}{}{}
+%
+% 物理符号宏包：
+%\RequirePackage{physics}
+%
+% 计算机算法宏包：
+\RequirePackage{algorithmic}
+%
+% 绘图宏包：
+%\RequirePackage{tikz}
+%
+% 绘制电路图：
+%\RequirePackage{circuitikz} 
+
+% 这两个个宏包仅供参考，未必使用：
+% \RequirePackage{floatflt} % 图文混排用宏包
+% \RequirePackage{rotating} % 图形和表格的控制旋转
+
+%========一些推荐功能=========
+% 用中文双引号括起文字
+\newcommand{\qthis}[1]{{``}#1{''}}
+%交叉引用图X、表X、方程X（此处为向前兼容，强烈推荐使用\autoref{label}）
+\newcommand{\figref}[1]{图\ref{#1}}
+\newcommand{\tabref}[1]{表\ref{#1}}
+%\eqref已经改写过
+
+%================================
+%**********代码开发区域***********
+%================================
+
+% 借用 ltxdoc 里面的几个命令。
+\def\cmd#1{\cs{\expandafter\cmd@to@cs\string#1}}
+\def\cmd@to@cs#1#2{\char\number`#2\relax}
+\DeclareRobustCommand\cs[1]{\texttt{\char`\\#1}}
+\DeclareRobustCommand\csgo[2]{\cs{#1\{#2\}}}
+
+\newcommand*{\meta}[1]{{%
+		\ensuremath{\langle}\rmfamily\itshape#1\/\ensuremath{\rangle}}}
+\providecommand\marg[1]{%
+	{\ttfamily\char`\{}\meta{#1}{\ttfamily\char`\}}}
+\providecommand\oarg[1]{%
+	{\ttfamily[}\meta{#1}{\ttfamily]}}
+\providecommand\parg[1]{%
+	{\ttfamily(}\meta{#1}{\ttfamily)}}
+\providecommand\pkg[1]{{\sffamily#1}}
+
+% 文件夹列表
+\usepackage{dirtree}
+% The following is a dummy icon command
+\newcommand\myicon[1]{{\color{#1}\rule{2ex}{2ex}}}
+% If you have actual icon images, use \includegraphics to include them
+% If you are generating them, put in the appropriate code for them here
+% now we make a command for a folder/file which inserts the icon and its label
+% adjust this as needed. If you only have 2 icons, then you could create
+% a \myfile and \myfolder command with the icon fixed.
+\newcommand{\myfolder}[2]{\myicon{#1}\ {#2}}
+
+%=========================================================
+% 摘要页“课程论文/毕业论文”模板判断
+%=========================================================
+% 用法：在 contents/cover.tex 或 main.tex 中设置论文类型：
+%   \cqudocumenttype{coursepaper}  % 课程论文：摘要页“摘 要”上方显示论文大标题
+%   \cqudocumenttype{thesis}       % 毕业论文：摘要页不额外显示论文大标题
+% 兼容中文写法：\cqudocumenttype{课程论文} / \cqudocumenttype{毕业论文}。
+% 默认值为 thesis，避免毕业论文摘要页被误加大标题。
+% 如需手动控制课程论文摘要页题名换行，可使用：
+%   \cquabstractpagetitle{第一行\\第二行}
+% 若不设置，则默认使用 \cqusetup 中的中文题名 ctitle。
+% 课程论文摘要页题名格式：距摘要页正文区域顶端约一行，居中，二号黑体，不额外加粗；“摘 要”标题为三号黑体，不额外加粗；“摘 要”与摘要正文相隔一行；摘要正文首行缩进两个中文字符。
+\makeatletter
+\newif\ifcqu@coursepaper
+\cqu@coursepaperfalse
+\newcommand{\cqu@documenttype}{thesis}
+\newcommand{\cqudocumenttype}[1]{%
+  \gdef\cqu@documenttype{#1}%
+  \cqu@coursepaperfalse
+  \ifstrequal{#1}{coursepaper}{\cqu@coursepapertrue}{}%
+  \ifstrequal{#1}{course}{\cqu@coursepapertrue}{}%
+  \ifstrequal{#1}{课程论文}{\cqu@coursepapertrue}{}%
+}
+
+% 课程论文摘要页大标题的辅助命令。
+% 说明：标题排版采用“正文宽度内居中”的 Word 式居中效果，
+% 即自动换行宽度不超过正文版心；写满的行自然接近正文宽度，
+% 未写满的末行居中显示，不进行字间拉伸式的真正两端对齐。
+% 若需要手动指定换行，可在 \cquabstractpagetitle 中使用 \\，
+% 或用 \cquabstracttitleline{...} 让单行在正文宽度内居中。
+\newcommand{\cquabstracttitleline}[1]{\makebox[\textwidth][c]{#1}}
+\newcommand{\cqu@abstractpagetitle}{\cqu@ctitle}
+\newcommand{\cquabstractpagetitle}[1]{\gdef\cqu@abstractpagetitle{#1}}
+\newcommand{\cqu@makeenglishabstract}{%
+  \ifcsdef{cqu@eabstract}{%
+    \ifdefempty{\cqu@eabstract}{}{%
+      % 英文摘要页不重复论文英文大标题；直接复用模板的 chapter
+      % 标题机制，使 “Abstract” 与正文各章标题具有完全相同的纵向位置。
+      \chapter[\cqu@eabstract@tocname]{\textbf{\cqu@eabstract@name}}%
+      \pagestyle{style@normal}%
+      \thispagestyle{style@normal}%
+      \normalsize
+      \begingroup
+        \setlength{\parindent}{2em}%
+        \setlength{\emergencystretch}{1em}%
+        \indent\cqu@eabstract\par
+      \endgroup
+      \vskip12bp
+      \cqu@put@kw{{\bfseries\cqu@ekw@title\cqu@title@separatorEN}}{\cqu@ekeywords}%
+    }%
+  }{}%
+}
+\renewcommand{\cqu@makeabstract}{%
+  \ifcqu@coursepaper
+    \clearpage
+    \pagestyle{style@normal}%
+    \pagenumbering{Roman}%
+    \phantomsection
+    \pdfbookmark[0]{\cqu@cabstract@tocname}{cabstract}%
+    \addcontentsline{toc}{chapter}{\cqu@cabstract@tocname}%
+    \chaptermark{\cqu@cabstract@tocname}%
+    \thispagestyle{style@normal}%
+    \vspace*{-15bp}%
+    {\centering
+      {\heiti\mdseries\zihao{2}\linespread{1.0}\selectfont
+        \parbox{\textwidth}{\centering\cqu@abstractpagetitle\par}\par%
+      }%
+      \vspace{20bp}%
+      {\heiti\mdseries\zihao{3}\selectfont\cqu@cabstract@tocname\par}%
+    }%
+    \vspace{20bp}%
+    \normalsize
+    \begingroup
+      \setlength{\parindent}{2em}%
+      \indent\cqu@cabstract\par
+    \endgroup
+    \vskip12bp
+    \cqu@put@kw{{\heiti\cqu@ckw@title\cqu@title@separatorCN}}{\cqu@ckeywords}%
+  \else
+    \clearpage
+    \chapter[\cqu@cabstract@tocname]{\cqu@cabstract@name}%
+    \pagestyle{style@normal}%
+    \pagenumbering{Roman}%
+    \begingroup
+      \setlength{\parindent}{2em}%
+      \indent\cqu@cabstract\par
+    \endgroup
+    \vskip12bp
+    \cqu@put@kw{{\heiti\cqu@ckw@title\cqu@title@separatorCN}}{\cqu@ckeywords}%
+  \fi
+  \cqu@makeenglishabstract
+}
+\makeatother
