@@ -20,9 +20,9 @@ git clone https://github.com/LD-592114824/word-to-latex.git "$env:USERPROFILE/.a
    ```powershell
    python -m venv .venv
    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-   powershell -NoProfile -File .\migrate-paper.ps1 -Stage preflight -Python (Resolve-Path .\.venv\Scripts\python.exe).Path
+   .\.venv\Scripts\python.exe .\scripts\run_pipeline.py --stage preflight
    ```
 
 3. 检查 `build/document_manifest.json`。根据新稿核对章节、前置信息、公式映射、图表和参考文献，再继续转换、编译和 PDF 复核。
 
-模板附带历史示例章节、图片和参考文献，转换脚本保留了该示例的段落与公式映射。处理新稿时，应先按源稿重新确认这些映射和内容。`SKILL.md` 提到的旧版 Windows 交付包安装器属于独立交付包，通过本仓库安装时可直接使用上述虚拟环境和 `-Python` 参数。
+模板附带历史示例章节、图片和参考文献，转换脚本保留了该示例的段落与公式映射。处理新稿时，应先按源稿重新确认这些映射和内容。`SKILL.md` 提到的旧版 Windows 交付包安装器属于独立交付包。通过本仓库安装时，可以按上述方式从虚拟环境运行 `scripts/run_pipeline.py`。
