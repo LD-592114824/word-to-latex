@@ -1,5 +1,15 @@
 document:
-  type: auto
+  # Set after the user chooses the format. Valid values: course_paper, thesis.
+  type: null
+  # For thesis only: bachelor, master_academic, master_professional,
+  # doctor_academic, doctor_professional.
+  degree: null
+  # For bachelor only: science_engineering, humanities.
+  undergraduate_style: null
+  # Enable for an anonymous thesis review copy.
+  blind_review: false
+  # Enable after the user confirms that the school requires confidential forms.
+  confidential: false
   language: zh-CN
   preserve_text_verbatim: true
 paths:
@@ -12,6 +22,13 @@ latex:
   main_file: main.tex
   engine: xelatex
   bibliography_backend: bibtex
+  bibliography_style: gbt7714-numerical
+  print_mode: auto
+  # Generated graduate title pages follow the reference PDF's two blank backs.
+  # Set false for a continuous electronic copy. Supplied title-page PDFs keep their own page order.
+  cover_blank_backs: true
+  english_indexes: false
+  equation_index: false
   max_compile_passes: 4
 validation:
   fail_on_latex_error: true

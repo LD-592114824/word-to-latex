@@ -215,24 +215,26 @@ bindingoffset=10mm, head=16mm, headsep=11mm, foot=12mm, footnotesep=5mm}
 \fi
 \fi
 \RequirePackage{fancyhdr}
+% Degree labels come from cquthesis.cfg; course-paper mode can select its own label.
+\newcommand{\cqu@runningdegree}{\zihao{5}\songti\cqu@thesisname}
 \fancypagestyle{style@empty}{%
 \fancyhf{}
 \renewcommand{\headrulewidth}{0pt}
 \renewcommand{\footrulewidth}{0pt}}
 \fancypagestyle{style@fixhead}{%
 \fancyhead{}
-\fancyhead[EC]{\zihao{5}\songti\cqu@thesisname}
+\fancyhead[EC]{\cqu@runningdegree}
 \fancyhead[OC]{\zihao{5}\songti\leftmark}
 \fancyfoot{}
-\fancyfoot[C]{\zihao{-5}\leftmark}
+\fancyfoot[C]{\rmfamily\zihao{-5}\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\footrulewidth}{0pt}}
 \fancypagestyle{style@normal}{%  修改页眉样式
 \fancyhf{} % 清空页眉页脚
-\fancyhead[L]{\zihao{5}\songti\cqu@thesisname} % O: 奇数页, L: 左页眉 \rightmark:章节号
+\fancyhead[L]{\cqu@runningdegree}
 \fancyhead[R]{\zihao{5}\songti\leftmark} % E: 偶数页。 // 页眉2023版本
 \fancyfoot{}
-\fancyfoot[C]{\zihao{-5}\thepage}
+\fancyfoot[C]{\rmfamily\zihao{-5}\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\footrulewidth}{0pt}}
 \newcommand{\cqu@fixhead}{%
@@ -482,8 +484,11 @@ language=Python}
 \cqu@def@term{cassistsupervisor}
 \cqu@def@term{cextrasupervisor}
 \cqu@def@term{eassistsupervisor}
+\cqu@def@term{eextrasupervisor}
 \cqu@def@term{cpsupervisor}
 \cqu@def@term{epsupervisor}
+\cqu@def@term{ccosupervisor}
+\cqu@def@term{ecosupervisor}
 \cqu@def@term{cmajor}
 \cqu@def@term{cmajora}
 \cqu@def@term{cmajorb}
@@ -496,6 +501,13 @@ language=Python}
 \cqu@def@term{edepartment}
 \cqu@def@term{mycdate}
 \cqu@def@term{myedate}
+\cqu@def@term{cdegreecategory}
+\cqu@def@term{edegreecategory}
+\cqu@def@term{edegree}
+\cqu@def@term{cresearchdirection}
+\cqu@def@term{eresearchdirection}
+\cqu@def@term{cchair}
+\cqu@def@term{echair}
 \def\cqu@parse@keywords#1{
 \define@key{cqu}{#1}{\csname #1\endcsname{##1}}
 \expandafter\gdef\csname cqu@#1\endcsname{}
@@ -510,120 +522,67 @@ language=Python}
 \cqu@parse@keywords{ckeywords}
 \cqu@parse@keywords{ekeywords}
 \def\cqusetup{\kvsetkeys{cqu}}
-\newcommand{\make@cover@CN}{%
-\thispagestyle{style@empty}
-\begin{center}
-\rule{0mm}{15mm}
-\sffamily\heiti
-\ifcqu@bachelor
-\zihao{-2}\cqu@thesistypenameCN
-\\ \vspace{\stretch{1}}
-\zihao{2}\cqu@ctitle
-\\ \vspace{\stretch{2}}
-\includegraphics[width=6cm]{CQUbadge.pdf}
-\\ \vspace{\stretch{2}}
-\else
-\zihao{2}\cqu@ctitle
-\\ \vspace{\stretch{1}}
-\includegraphics[width=3cm]{CQUbadge.pdf}
-\\ \vspace{\stretch{1}}
-\zihao{1}\cqu@thesistypenameCN\\
-\zihao{3}\cqu@thesistype
-\ifcqu@master{}\\\cqu@mastertype\fi
-\\ \vspace{\stretch{2}} 
-\fi
-\ifcqu@bachelor
-\zihao{3}
-\begin{varwidth}{\textwidth}
-\begin{CJKfilltwosides}{10.5\ccwd}
-\cqu@studentCN\cqu@title@separatorCN\\
-\cqu@studentnumCN\cqu@title@separatorCN\\
-\cqu@supervisorCN\cqu@title@separatorCN\\
-\ifdefstring{\cqu@cassistsupervisor}{}{\relax}{{\zihao{5}\begin{CJKfilltwosides}{66bp}\cqu@assistsupervisorCN\end{CJKfilltwosides}}\hfill\cqu@title@separatorCN\\}
-\ifdefstring{\cqu@cextrasupervisor}{}{\relax}{{\zihao{5}\begin{CJKfilltwosides}{66bp}\cqu@extrasupervisorCN\end{CJKfilltwosides}}\hfill\cqu@title@separatorCN\\}
-\cqu@majorCN\cqu@title@separatorCN
-\end{CJKfilltwosides}
-\end{varwidth}
-\else
-\zihao{3}
-\begin{varwidth}{\textwidth}
-\begin{CJKfilltwosides}{4.5\ccwd}
-\cqu@studentCN\cqu@title@separatorCN\\
-\cqu@supervisorCN\cqu@title@separatorCN\\
-\ifcqu@academic
-\cqu@majorCN\cqu@title@separatorCN\\
-\else
-\cqu@psupervisorCN\cqu@title@separatorCN\\
-\fi
-\cqu@majorclassCN\cqu@title@separatorCN\\
-\cqu@research_directionCN\cqu@title@separatorCN\\
-\cqu@chair\cqu@title@separatorCN\\
-\cqu@shouweitime\cqu@title@separatorCN
-\end{CJKfilltwosides}
-\end{varwidth}
-\fi
-\hskip.5\ccwd
-\zihao{3}
-\begin{varwidth}{\textwidth}%
-\mbox{\cqu@cauthor}\\
-\ifcqu@bachelor\cqu@studentid\\\fi
-\cqu@csupervisor\\ %不要放在盒子里
-\ifcqu@academic %这里有点复杂
-\ifcqu@bachelor
-\ifdefstring{\cqu@cassistsupervisor}{}{\relax}{\cqu@cassistsupervisor\\}
-\ifdefstring{\cqu@cextrasupervisor}{}{\relax}{\cqu@cextrasupervisor\\}
-\fi
-\mbox{\cqu@cmajor}\\
-\mbox{\cqu@cmajora}\\
-\mbox{\cqu@cmajorb}\\\\
-\mbox{\cqu@cmajorc}
-%\mbox{\cqu@cmajord}
-\ifcqu@bachelor\relax\else\\\cqu@cclass\fi
-\else
-%\cqu@cpsupervisor\\
-%\cqu@cclass\\
-\fi
-%\mbox{\cqu@research_direction}
-\end{varwidth}
-\\ \vspace{\stretch{2}}
-%\zihao{-2}\cqu@universitynameCN\cqu@cdepartment\\[1mm]
-%\zihao{3}\ifdefempty{\cqu@mycdate}{\cdate}{\cqu@mycdate}
-%\vspace{10mm}
-\end{center}}
-\newcommand{\make@cover@EN}{%
-\cleardoublepage
-\thispagestyle{style@empty}
-\begin{center}
-\rule{0mm}{15mm}
-\rmfamily  % Times New Roman
-\ifcqu@bachelor
-\zihao{-2}\cqu@thesistypenameEN
-\\ \vspace{\stretch{2}}
-\zihao{-1}\textbf{\cqu@etitle}
-\\ \vspace{\stretch{1}}
-\includegraphics[width=5cm]{CQUbadge.pdf}
-\\ \vspace{\stretch{2}}
-\zihao{3}\textbf{\cqu@studentEN\cqu@title@separatorEN\mbox{\cqu@eauthor}}\\
-\cqu@supervisorEN\mbox{\cqu@esupervisor}\\
-\ifdefstring{\cqu@eassistsupervisor}{}{\relax}{\cqu@assistsupervisorEN\cqu@title@separatorEN\mbox{\cqu@eassistsupervisor}\\}
-\cqu@majorEN\cqu@title@separatorEN\mbox{\cqu@emajor}
-\else
-\zihao{2}\textbf{\cqu@etitle}
-\\ \vspace{\stretch{2}}
-\includegraphics[width=3cm]{CQUbadge.pdf}
-\\ \vspace{\stretch{2}}
-\zihao{-3}\cqu@thesistypenameEN
-\\\vspace{\stretch{1}} %\zihao{-2}\textbf{\cqu@workby}%\\ \vspace{\stretch{1}}
-\zihao{-2}\mbox{\textbf{\cqu@eauthor}}
-\\ \vspace{\stretch{3}}
-\textbf{\cqu@supervisorEN}\textbf{\cqu@esupervisor}\\
-\vspace{\stretch{3}}
-\fi
-\zihao{-2}\textbf{\cqu@mydata}\\
-%\ifdefempty{\cqu@myedate}{\textbf{\edate}}{\textbf{\cqu@myedate}}
-\vspace{10mm}
-\end{center}}
+% The reference PDF uses a separate title-page layout for graduate theses.
+\RequirePackage{cqu-graduate-cover}
+\newcommand{\cqu@coverfield}[2]{#1 & #2\\}
+\newcommand{\cqu@degreecategoryCN}{%
+  \ifcqu@academic（学术学位）\else（专业学位）\fi}
+\newcommand{\cqu@undergraduatecoverCN}{%
+  \thispagestyle{style@empty}%
+  \begin{center}
+    \null\vfill
+    \rmfamily\heiti
+    {\zihao{-2}\cqu@thesistypenameCN\par}\vfill
+    {\zihao{2}\cqu@ctitle\par}\vfill
+    \includegraphics[width=6cm]{CQUbadge.pdf}\par
+    \vfill
+    \begingroup
+    \zihao{3}%
+    \begin{tabular}{@{}l@{\hspace{.5\ccwd}}>{\raggedright\arraybackslash}p{.56\textwidth}@{}}
+      \cqu@coverfield{\cqu@studentCN：}{\cqu@cauthor}
+      \cqu@coverfield{学号：}{\cqu@studentid}
+      \cqu@coverfield{指导教师：}{\cqu@csupervisor}
+      \ifdefempty{\cqu@cassistsupervisor}{}{\cqu@coverfield{助理指导教师：}{\cqu@cassistsupervisor}}
+      \ifdefempty{\cqu@cextrasupervisor}{}{\cqu@coverfield{校外指导教师：}{\cqu@cextrasupervisor}}
+      \cqu@coverfield{专业：}{\cqu@cmajor}
+      \cqu@coverfield{日期：}{\cqu@mycdate}
+    \end{tabular}\par
+    \endgroup
+    \vfill\null
+  \end{center}}
+\newcommand{\cqu@undergraduatecoverEN}{%
+  \clearpage
+  \thispagestyle{style@empty}%
+  \begin{center}
+    \null\vfill
+    \rmfamily
+    {\zihao{-2}\cqu@thesistypenameEN\par}\vfill
+    {\zihao{-1}\textbf{\cqu@etitle}\par}\vfill
+    \includegraphics[width=5cm]{CQUbadge.pdf}\par
+    \vfill
+    {\fontsize{14bp}{27bp}\selectfont
+    \begin{tabular}{@{}l@{\hspace{.5em}}>{\raggedright\arraybackslash}p{.51\textwidth}@{}}
+      \cqu@coverfield{Author:}{\textbf{\cqu@eauthor}}
+      \cqu@coverfield{Student number:}{\cqu@studentid}
+      \cqu@coverfield{Supervisor:}{\cqu@esupervisor}
+      \ifdefempty{\cqu@eassistsupervisor}{}{\cqu@coverfield{Assistant supervisor:}{\cqu@eassistsupervisor}}
+      \ifdefempty{\cqu@eextrasupervisor}{}{\cqu@coverfield{External supervisor:}{\cqu@eextrasupervisor}}
+      \cqu@coverfield{Major:}{\cqu@emajor}
+      \cqu@coverfield{Date:}{\cqu@myedate}
+    \end{tabular}\par}
+    \vfill\null
+  \end{center}}
 \def\makecover{%
+\begingroup
+\ifcqu@blindtrail
+  \def\cqu@cauthor{***}\def\cqu@eauthor{***}\def\cqu@studentid{***}%
+  \def\cqu@csupervisor{***}\def\cqu@esupervisor{***}%
+  \def\cqu@cchair{***}\def\cqu@echair{***}%
+  \let\cqu@cassistsupervisor\@empty\let\cqu@eassistsupervisor\@empty
+  \let\cqu@cextrasupervisor\@empty\let\cqu@eextrasupervisor\@empty
+  \let\cqu@cpsupervisor\@empty\let\cqu@epsupervisor\@empty
+  \let\cqu@ccosupervisor\@empty\let\cqu@ecosupervisor\@empty
+\fi
 \hypersetup{%
 pdftitle = {\cqu@ctitle},
 pdfauthor = {\cqu@cauthor},
@@ -633,8 +592,14 @@ pdfcreator = {CQUThesis--v\version, a LaTeX template.}
 }
 \phantomsection
 \pdfbookmark[-1]{\cqu@ctitle}{ctitle}
-\make@cover@CN
-\make@cover@EN
+\ifcqu@bachelor
+  \cqu@undergraduatecoverCN
+  \cqu@undergraduatecoverEN
+\else
+  \cqu@graduatecoverCN
+  \cqu@graduatecoverEN
+\fi
+\endgroup
 }%makecover
 \newcommand{\cqu@@cabstract}[1]{\long\gdef\cqu@cabstract{#1}}
 \newenvironment{cabstract}{\Collect@Body\cqu@@cabstract}{}

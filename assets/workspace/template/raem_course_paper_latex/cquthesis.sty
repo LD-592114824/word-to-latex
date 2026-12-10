@@ -123,6 +123,7 @@
     % 正文表题仍显示中英文双语标题。
     \caption[#1]{#1\\
     Table~\thetable\ #2}%
+    \cquEnglishTableEntry{#2}%
 }
 
 
@@ -142,6 +143,7 @@
     \centering
     \cqutablesetup
     \captionof{table}[#1]{#1\\Table~\thetable\ #2}\label{#3}%
+    \cquEnglishTableEntry{#2}%
 }{%
     \endgroup
     \addvspace{\baselineskip}%
@@ -194,12 +196,13 @@
     \cqutablesetup
     \setlength{\LTpre}{0pt}% 避免与上方一行间距重复叠加
     \setlength{\LTpost}{0pt}% 避免与下方一行间距重复叠加
-    \setlength{\LTleft}{0pt}% 长表格左边界与正文左边界对齐
-    \setlength{\LTright}{0pt}% 长表格右边界与正文右边界对齐
+    \setlength{\LTleft}{0pt plus 1fill}% 版心等宽表格的有效边距仍为零
+    \setlength{\LTright}{0pt plus 1fill}% 保留题注零宽度盒所需的对称收缩
     \begin{longtable}{#4}
     % 可选参数 [#2] 用于表格索引，使表格索引中只显示中文标题；
     % 正文长表格标题仍显示中英文双语标题。
     \caption[#2]{#2\\Table~\thetable\ #3}\label{#1}\\
+    \noalign{\cquEnglishTableEntry{#3}}%
     \toprule
     #5\\
     \midrule
@@ -326,6 +329,8 @@
 %       \KwRet{结果}
 %   \end{cqualgorithm}
 \NewDocumentEnvironment{cqualgorithm}{O{htbp} m m +m +m}{%
+    % algorithm2e 的 [H] 使用原位盒子，需要在盒外补用表格的正文间距。
+    \ifthenelse{\equal{#1}{H}}{\par\addvspace{\intextsep}}{}%
     \begin{algorithm}[#1]
     \cquAlgorithmFonts
     \cqualgfont
@@ -334,6 +339,7 @@
     \KwOut{#5}
 }{%
     \end{algorithm}
+    \ifthenelse{\equal{#1}{H}}{\par\addvspace{\intextsep}}{}%
 }
 
 %=========================================================
@@ -409,10 +415,12 @@
 % 的“中文表题、英文表题、表格上边线”一致。
 \newcommand{\cqulistingcaptionfont}{\fontsize{10.5pt}{\cquunifiedbaselineskip}\selectfont\rmfamily\songti}
 \newlength{\cqulistingcaptionruleskip}
+\newlength{\cqulistingrulewidth}
 % listings 的 frame=lines 会吞掉一部分普通垂直空白；14.7 pt 是按最终 PDF
 % 坐标校准后的补偿值，使英文副标题字形底部到代码上框线的净距约为 4.2 pt，
 % 与普通表格英文副标题到 \toprule 的距离一致。
 \setlength{\cqulistingcaptionruleskip}{14.7pt}
+\setlength{\cqulistingrulewidth}{0.5pt}
 \newcommand{\cqulistingtitleblock}[2]{%
   \begin{tabular}{@{}c@{}}
     #1\\
@@ -463,7 +471,7 @@
     numberstyle=\cqulistingnumberfontsize\color{cqucodelinenumber},
     stepnumber=1,
     frame=lines,
-    framerule=0.5pt,
+    framerule=\cqulistingrulewidth,
     framesep=3pt,
     rulecolor=\color{cqucodeframe},
     backgroundcolor=\color{white},
@@ -527,7 +535,8 @@
   breakable,
   listing only,
   listing engine=listings,
-  listing options={style=cqulistingstyle,#1},
+  % listings 保留清单末尾的底线，tcolorbox 补齐分页处的底线。
+  listing options={style=cqulistingstyle,frame=b,#1},
   colback=white,
   colframe=white,
   boxrule=0pt,
@@ -535,18 +544,26 @@
   outer arc=0pt,
   left=0pt,
   right=0pt,
-  top=0pt,
+  top=3pt, % 与普通代码清单 frame 到代码内容的间距相同。
   bottom=0pt,
   boxsep=0pt,
+  toptitle=0pt,
+  bottomtitle=0.2bp, % 对齐普通清单英文题名基线到上边线的间距。
   before skip=\cquunifiedbaselineskip,
   after skip=\cquunifiedbaselineskip,
   title={\cqulistingtitleblock{代码清单~\thetcbcounter\ #2}{Listing~\thetcbcounter\ #3}},
   title after break={\cqulistingtitleblock{续代码清单~\thetcbcounter\ #2}{Continued Listing~\thetcbcounter\ #3}},
-  fonttitle=\cqulistingcaptionfont\centering,
+  fonttitle=\cqulistingcaptionfont,
+  halign title=flush center,
   coltitle=black,
   colbacktitle=white,
-  % 复刻表格题注：使用与普通代码清单相同的校准净距。
-  attach title to upper={\par\vspace{\cqulistingcaptionruleskip}},
+  titlerule=\cqulistingrulewidth,
+  titlerule style={draw=cqucodeframe,line width=\cqulistingrulewidth},
+  bottomsep at break=3pt,
+  overlay first and middle={%
+    \draw[cqucodeframe,line width=\cqulistingrulewidth]
+      (frame.south west) -- (frame.south east);%
+  },
   label={#4},
 }
 
@@ -1067,6 +1084,7 @@
 % adjust this as needed. If you only have 2 icons, then you could create
 % a \myfile and \myfolder command with the icon fixed.
 \newcommand{\myfolder}[2]{\myicon{#1}\ {#2}}
+\RequirePackage{cqu-structure}
 
 %=========================================================
 % 摘要页“课程论文/毕业论文”模板判断
@@ -1090,6 +1108,11 @@
   \ifstrequal{#1}{coursepaper}{\cqu@coursepapertrue}{}%
   \ifstrequal{#1}{course}{\cqu@coursepapertrue}{}%
   \ifstrequal{#1}{课程论文}{\cqu@coursepapertrue}{}%
+  \ifcqu@coursepaper
+    \gdef\cqu@thesisname{重庆大学研究生课程论文}%
+  \else
+    \global\let\cqu@thesisname\cqu@thesistypenameCN
+  \fi
 }
 
 % 课程论文摘要页大标题的辅助命令。

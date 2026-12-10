@@ -6,10 +6,28 @@ from convert_docx import convert
 from compile_latex import compile_project
 from validate_structure import validate
 from render_pdf import render
+from paper_profile import make_project, read_profile
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument("--stage",choices=["preflight","convert","validate","compile","render","package","all"],default="all"); ap.add_argument("--config",default="migration_config.yaml"); a=ap.parse_args(); root=Path(__file__).resolve().parents[1]; build=root/"build"; build.mkdir(exist_ok=True); stage=a.stage
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--stage", choices=["preflight", "prepare", "convert", "validate",
+                                        "compile", "render", "package", "all"], default="all")
+    ap.add_argument("--config", default="migration_config.yaml")
+    a = ap.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    stage = a.stage
+    profile = None
+    if stage in ("prepare", "convert", "all"):
+        try:
+            profile = read_profile(root / a.config)
+        except (ValueError, OSError) as error:
+            ap.error(str(error))
+    build = root / "build"
+    build.mkdir(exist_ok=True)
+    if stage == "prepare":
+        print(make_project(root, profile))
+        return
     if stage in ("preflight","all"): inspect(root/"input/manuscript.docx",build)
-    if stage in ("convert","all"): convert(root)
+    if stage in ("convert","all"): convert(root, profile=profile)
     if stage in ("validate","all"): validate(root)
     if stage in ("compile","all"):
         r,v=compile_project(root/"output/project",build)

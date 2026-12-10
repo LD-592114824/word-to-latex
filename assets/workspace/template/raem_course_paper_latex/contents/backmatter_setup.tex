@@ -1,0 +1,8 @@
+% Optional files are supplied from this manuscript. The sample files live in examples/components.
+\cquStartAppendices
+\IfFileExists{contents/appendix.tex}{\input{contents/appendix}}{}
+\cquIfBlindTF{}{%
+  \IfFileExists{contents/achievements.tex}{\input{contents/achievements}}{}%
+  \IfFileExists{contents/dataset.tex}{\input{contents/dataset}}{}%
+  \IfFileExists{contents/ack.tex}{\chapterstar{致谢}\input{contents/ack}}{}%
+}

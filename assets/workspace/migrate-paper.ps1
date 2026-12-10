@@ -1,7 +1,8 @@
 param(
-  [ValidateSet('preflight','convert','validate','compile','render','package','all')]
+  [ValidateSet('preflight','prepare','convert','validate','compile','render','package','all')]
   [string]$Stage = 'preflight',
-  [string]$Python = ''
+  [string]$Python = '',
+  [string]$Config = 'migration_config.yaml'
 )
 $ErrorActionPreference = 'Stop'
 $paperRoot = $PSScriptRoot
@@ -19,7 +20,7 @@ if ($paperRuntime -and $paperRuntime.tex_bin) { $env:PATH = "$($paperRuntime.tex
 $env:PYTHONIOENCODING = 'utf-8'
 Push-Location -LiteralPath $paperRoot
 try {
-  & $paperPython (Join-Path $paperRoot 'scripts\run_pipeline.py') --stage $Stage
+  & $paperPython (Join-Path $paperRoot 'scripts\run_pipeline.py') --stage $Stage --config $Config
   $paperCode = $LASTEXITCODE
 } finally { Pop-Location }
 exit $paperCode

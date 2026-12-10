@@ -10,6 +10,8 @@ from pathlib import Path
 from docx import Document
 from docx.oxml.ns import qn
 
+from paper_profile import PaperProfile, REVIEW_OMISSIONS, make_project, read_profile, template_path
+
 ESC = str.maketrans({
     "&": r"\&", "%": r"\%", "#": r"\#", "_": r"\_", "{": r"\{",
     "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}",
@@ -194,27 +196,44 @@ def join_latex_blocks(blocks: list[str]) -> str:
     return output + "\n"
 
 
-def convert(root: Path, reference_layout: bool = False):
+def backmatter_heading(text: str) -> tuple[str, str] | None:
+    """Recognize explicitly titled post-text sections in the manuscript."""
+    if text.endswith(("。", "！", "？")):
+        return None
+    appendix = re.fullmatch(r"附\s*录(?:(?:\s*[A-Z](?=[\s.:：、]|$)|[\s.:：、]+)[\s.:：、]*(.*))?", text)
+    if appendix:
+        return "appendix.tex", (appendix[1] or "").strip()
+    if re.fullmatch(r"致\s*谢", text):
+        return "ack.tex", ""
+    if text == "学位论文数据集":
+        return "dataset.tex", text
+    if re.fullmatch(r"(?:作者)?(?:在学期间|(?:在)?攻读学位期间).*(?:成果|论文|科研项目).*", text):
+        return "achievements.tex", text
+    return None
+
+
+def convert(root: Path, reference_layout: bool = False, profile: PaperProfile | None = None):
     source = root / "input/manuscript.docx"
-    project = root / "output/project"
-    template = root / "template/raem_course_paper_latex"
-    if project.exists():
-        shutil.rmtree(project)
-    shutil.copytree(
-        template,
-        project,
-        ignore=shutil.ignore_patterns(
-            "*.aux", "*.log", "*.pdf", "*.xdv", "*.bbl", "*.blg", "*.fls",
-            "*.fdb_latexmk", "*.toc", "*.lof", "*.lot", "*.out", "*.thm",
-        ),
-    )
     if reference_layout:
+        project = root / "output/project"
+        if project.resolve() != root.resolve() / "output/project":
+            raise ValueError(f"Unexpected project directory: {project.resolve()}")
+        if project.exists():
+            shutil.rmtree(project)
+        shutil.copytree(
+            template_path(root), project,
+            ignore=shutil.ignore_patterns(
+                "*.aux", "*.log", "main.pdf", "*.xdv", "*.bbl", "*.blg", "*.fls",
+                "*.fdb_latexmk", "*.toc", "*.lof", "*.lot", "*.out", "*.thm",
+            ),
+        )
         (root / "build/conversion_report.md").write_text(
             "# Conversion report\n\nReference-layout mode retained the template source files.\n",
             encoding="utf-8",
         )
         return project
 
+    profile = profile or read_profile(root / "migration_config.yaml")
     doc = Document(source)
     paragraphs = list(doc.paragraphs)
     formula_paragraphs = ole_formula_paragraphs(doc)
@@ -243,8 +262,9 @@ def convert(root: Path, reference_layout: bool = False):
         for index, caption_index in enumerate(table_captions[:len(doc.tables)])
     }
 
-    chapters: dict[int, list[str]] = {}
-    current: int | None = None
+    blocks: dict[int | str, list[str]] = {}
+    current: int | str | None = None
+    in_references = False
     skipped = 0
     code_no = 0
     code_lines: list[str] = []
@@ -254,7 +274,7 @@ def convert(root: Path, reference_layout: bool = False):
         if code_lines and current is not None:
             code_no += 1
             source_code = "\n".join(code_lines)
-            chapters[current].append(
+            blocks[current].append(
                 r"\begin{cqulisting}[language=Python]{算法关键代码}{Algorithm source excerpt}{lst:auto-%d}" "\n%s\n"
                 r"\end{cqulisting}" % (code_no, source_code)
             )
@@ -262,15 +282,33 @@ def convert(root: Path, reference_layout: bool = False):
 
     for paragraph_index, paragraph in enumerate(paragraphs):
         raw = paragraph.text.strip()
+        if re.fullmatch(r"参\s*考\s*文\s*献", raw):
+            flush_code_lines()
+            current = None
+            in_references = True
+            continue
+        heading = backmatter_heading(raw)
+        if heading:
+            flush_code_lines()
+            current, section_title = heading
+            in_references = False
+            section_blocks = blocks.setdefault(current, [])
+            if section_title:
+                section_blocks.append(r"\chapter{" + tex(section_title) + "}")
+            continue
+        if in_references:
+            continue
+        if current == "appendix.tex" and raw and not blocks[current]:
+            blocks[current].append(r"\chapter{补充材料}")
         if paragraph_index in DISPLAY_EQUATIONS:
             flush_code_lines()
             if current is not None:
-                chapters[current].append(DISPLAY_EQUATIONS[paragraph_index])
+                blocks[current].append(DISPLAY_EQUATIONS[paragraph_index])
             continue
         if paragraph_index in TEXT_WITH_MATH:
             flush_code_lines()
             if current is not None:
-                chapters[current].append(TEXT_WITH_MATH[paragraph_index])
+                blocks[current].append(TEXT_WITH_MATH[paragraph_index])
             continue
         if not raw or raw.startswith("目录") or paragraph.style.name.startswith("toc"):
             continue
@@ -281,49 +319,48 @@ def convert(root: Path, reference_layout: bool = False):
         if paragraph_index in table_at_caption:
             if current is not None:
                 table_index = table_at_caption[paragraph_index]
-                chapters[current].append(table_source(doc.tables[table_index], table_index, raw))
+                blocks[current].append(table_source(doc.tables[table_index], table_index, raw))
             continue
         if paragraph_index in figure_at_caption:
             if current is not None:
                 figure_index, asset = figure_at_caption[paragraph_index]
-                chapters[current].append(figure_source(figure_index, raw, asset))
+                blocks[current].append(figure_source(figure_index, raw, asset))
             continue
 
         match = re.match(r"^(\d+)(?:\.(\d+))?(?:\.(\d+))?\s+(.+)", raw)
-        if match and match.group(2) is None:
+        if match and match.group(2) is None and not isinstance(current, str):
             current = int(match.group(1))
-            chapters[current] = [r"\chapter{" + tex(match.group(4)) + "}"]
+            blocks[current] = [r"\chapter{" + tex(match.group(4)) + "}"]
             continue
-        if match and current is not None:
+        if match and match.group(2) is not None and current is not None:
             command = "section" if match.group(3) is None else "subsection"
-            chapters[current].append("\\" + command + "{" + tex(match.group(4)) + "}")
+            blocks[current].append("\\" + command + "{" + tex(match.group(4)) + "}")
             continue
-        if raw.startswith("参考文献"):
-            break
         if current is None or raw in (title, "摘要") or raw.startswith("关键词"):
             skipped += 1
             continue
-        chapters[current].append(cite(raw))
+        blocks[current].append(cite(raw))
     flush_code_lines()
 
-    for chapter, lines in chapters.items():
-        (project / "contents" / f"chapter{chapter}.tex").write_text(
-            join_latex_blocks(lines), encoding="utf-8"
-        )
+    chapters = tuple(key for key in blocks if isinstance(key, int))
+    project = make_project(root, profile, tex(title), chapters, replace=True)
+    for key, lines in blocks.items():
+        if profile.blind_review and key in REVIEW_OMISSIONS:
+            continue
+        destination = project / "contents" / (f"chapter{key}.tex" if isinstance(key, int) else key)
+        if lines and not destination.exists():
+            destination.write_text(join_latex_blocks(lines), encoding="utf-8")
     with zipfile.ZipFile(source) as archive:
         for name in archive.namelist():
             if name.startswith("word/media/"):
                 (project / "figures" / ("word_" + Path(name).name)).write_bytes(archive.read(name))
 
-    main = project / "main.tex"
-    main_text = main.read_text(encoding="utf-8")
-    main_text = main_text.replace("\\usepackage{cquthesis}", "\\usepackage{cquthesis}\n\\setcitestyle{super,square,comma}")
-    main_text = main_text.replace("\\listoffigures", "\\setlength{\\cftbeforeloftitleskip}{0pt}\n\\listoffigures")
-    main_text = main_text.replace("\\listoftables", "\\setlength{\\cftbeforelottitleskip}{0pt}\n\\listoftables")
-    main.write_text(main_text, encoding="utf-8")
     (root / "build/conversion_report.md").write_text(
-        f"# Conversion report\n\nTitle: {title}\n\nChapters: {len(chapters)}. "
-        f"Skipped front-matter paragraphs: {skipped}.\n",
+        f"# Conversion report\n\nTitle: {title}\n\nFormat: {profile.kind}. "
+        f"Degree: {profile.degree or 'not applicable'}.\n\nChapters: {len(chapters)}. "
+        f"Skipped front-matter paragraphs: {skipped}.\n"
+        "Review the appendix, achievements, dataset and acknowledgments against the source.\n"
+        "Review cover-info.tex, both abstracts, and the references against the source.\n",
         encoding="utf-8",
     )
     return project

@@ -24,7 +24,7 @@ def exe(name):
     raise RuntimeError(f"找不到 {name}；请安装 TeX Live/TinyTeX，或设置 {name.upper()} 为可执行文件的完整路径。")
 def compile_project(project, build):
     project=Path(project); build=Path(build); build.mkdir(parents=True,exist_ok=True)
-    engine=exe("xelatex"); bib=exe("bibtex")
+    engine=exe("xelatex")
     environment = os.environ.copy()
     runtime = project.resolve().parents[1]/"runtime"
     if runtime.is_dir():
@@ -33,14 +33,22 @@ def compile_project(project, build):
             shutil.copy2(runtime/"ctexopts.cfg", local_fonts)
         environment["TEXINPUTS"] = "."+os.pathsep+str(runtime)+"//"+os.pathsep+environment.get("TEXINPUTS", "")
     latex=[engine,"-halt-on-error","-interaction=nonstopmode","-file-line-error","main.tex"]
-    commands=[latex,[bib,"main"],latex,latex]
     results=[]
-    for c in commands:
+    def run(command):
         try:
-            r=subprocess.run(c,cwd=project,env=environment,stdin=subprocess.DEVNULL,text=True,errors="replace",capture_output=True,timeout=180); results.append({"command":c,"returncode":r.returncode,"output":r.stdout+r.stderr})
+            r = subprocess.run(command, cwd=project, env=environment, stdin=subprocess.DEVNULL,
+                               text=True, errors="replace", capture_output=True, timeout=180)
+            results.append({"command": command, "returncode": r.returncode, "output": r.stdout + r.stderr})
         except subprocess.TimeoutExpired as e:
-            results.append({"command":c,"returncode":124,"output":"LaTeX command timed out after 180 seconds: "+str(e)})
-        if results[-1]["returncode"]: break
+            results.append({"command": command, "returncode": 124,
+                            "output": "LaTeX command timed out after 180 seconds: " + str(e)})
+        return results[-1]["returncode"] == 0
+
+    if run(latex):
+        aux = (project / "main.aux").read_text(encoding="utf-8", errors="replace")
+        if r"\bibdata{" not in aux or run([exe("bibtex"), "main"]):
+            if run(latex):
+                run(latex)
     (build/"compile.log").write_text("\n\n".join(x["output"] for x in results),encoding="utf-8")
     validation=inspect(project/"main.log",build); return results,validation
 if __name__=="__main__":

@@ -1,0 +1,32 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{cqu-structure}[2026/12/10 Optional CQU paper sections]
+
+\newcommand{\cquIfBlindTF}{%
+  \ifcqu@blindtrail
+    \expandafter\@firstoftwo
+  \else
+    \expandafter\@secondoftwo
+  \fi}
+
+\newcommand{\cquListPage}[2]{%
+  \clearpage\phantomsection
+  \addcontentsline{toc}{chapter}{#1}%
+  \chaptermark{#1}%
+  #2}
+
+\newcommand{\cquEnglishTableEntry}[1]{%
+  \if@biapart
+    \addcontentsline{lotEN}{tablesEN}{\protect\numberline{\thetable}#1}%
+  \else\if@bicombined
+    \addcontentsline{lot}{table}{\protect\numberline{\thetable}#1}%
+  \fi\fi}
+
+\newcommand{\cquStartAppendices}{%
+  \ctexset{appendix={numbering=true,name={附录\space,},number=\Alph{chapter}}}%
+  \appendix
+  \@backmatterfalse
+  \ctexset{section/name={},section/number=\thesection,subsection/number=\thesubsection}}
+
+\providecommand{\circled}[1]{%
+  \tikz[baseline=(char.base)]{\node[shape=circle,draw,inner sep=1pt] (char) {#1};}}
+\endinput

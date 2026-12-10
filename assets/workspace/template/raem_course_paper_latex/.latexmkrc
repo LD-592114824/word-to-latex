@@ -1,6 +1,6 @@
 # vim: set ft=perl:
-$pdflatex = 'xelatex -quiet -halt-on-error -interaction=nonstopmode %O %S';
-$pdf_mode = 1;
+$xelatex = 'xelatex -halt-on-error -interaction=nonstopmode -file-line-error %O %S';
+$pdf_mode = 5;
 $postscript_mode = $dvi_mode = 0;
 $clean_ext = '.aux .bbl equ glo gls hd idx ilg ind lof lot out blg log thm toc synctex.gz lofEN lotEN equEN';
 $makeindex = 'makeindex -s gind.ist %O -o %D %S';
@@ -9,4 +9,4 @@ sub makeglo2gls {
     system("makeindex -s gglo.ist -o \"$_[0].gls\" \"$_[0].glo\"");
 }
 
-$bibtex = 'if command -v bibtex >/dev/null 2>&1; then bibtex %O %B; else bibtex.original %O %B; fi';
+$bibtex = 'bibtex %O %B';

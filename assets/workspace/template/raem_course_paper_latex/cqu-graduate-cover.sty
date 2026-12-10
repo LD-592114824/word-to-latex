@@ -1,0 +1,97 @@
+\ProvidesPackage{cqu-graduate-cover}[2026/12/10 CQU graduate title pages]
+
+% Positions in PDF points from the top-left of A4, measured from the
+% reference project's Word-exported cover.pdf, pp. 1 and 3.
+\newif\ifcqucoverblankbacks
+\cqucoverblankbackstrue
+
+\newcommand{\cqu@coverline}[4]{%
+  \put(#1,-#2){\makebox[0pt][c]{\fontsize{#3bp}{#3bp}\selectfont #4}}}
+\newcommand{\cqu@covertitle}[6]{%
+  \put(#1,-#2){\hbox to 0pt{\hss\vtop{%
+    \hsize=#3bp\relax
+    \centering\fontsize{#4bp}{#5bp}\selectfont #6\par
+  }\hss}}}
+\newcommand{\cqu@coverbadge}[2]{%
+  \put(#1,-#2){\raisebox{-\height}{\includegraphics[width=95.05bp]{CQUbadge.pdf}}}}
+
+\newcommand{\cqu@coverblankback}{%
+  \ifcqucoverblankbacks
+    \thispagestyle{style@empty}\null\clearpage
+  \fi}
+\newcommand{\cqu@graduatecoverpage}[1]{%
+  \thispagestyle{style@empty}%
+  \AddToHookNext{shipout/foreground}{#1}%
+  \null\clearpage
+  \cqu@coverblankback}
+\newcommand{\cqu@graduatecoverfield}[2]{%
+  \noindent\vtop{\fontsize{16bp}{20bp}\selectfont #1#2\par}\par}
+
+\newcommand{\cqu@graduatecoverCN}{%
+  \cqu@graduatecoverpage{%
+    \begingroup\rmfamily\heiti\setstretch{1}\xeCJKsetup{PunctStyle=plain}%
+    \cqu@covertitle{311.8bp}{109bp}{405}{22}{30}{\cqu@ctitle}%
+    \cqu@coverbadge{253.9bp}{200.8bp}%
+    \cqu@coverline{311.3bp}{380.9bp}{26}{\cqu@thesistypenameCN}%
+    \cqu@coverline{311.4bp}{410.9bp}{16}{\cqu@degreecategoryCN}%
+    \put(236.4bp,-488.9bp){\vtop{%
+      \hsize=305bp \parindent=0pt \parskip=0pt
+      \raggedright\fontsize{16bp}{40bp}\selectfont
+      \cqu@graduatecoverfield{学生姓名：}{\cqu@cauthor}%
+      \cqu@graduatecoverfield{指导教师：}{\cqu@csupervisor}%
+      \ifcqu@academic
+        \ifdefempty{\cqu@ccosupervisor}{}{\cqu@graduatecoverfield{合作导师：}{\cqu@ccosupervisor}}%
+        \cqu@graduatecoverfield{学科门类：}{\cqu@cdegreecategory}%
+        \cqu@graduatecoverfield{学科名称：}{\cqu@cmajor}%
+      \else
+        \ifdefempty{\cqu@cpsupervisor}{}{\cqu@graduatecoverfield{兼职导师：}{\cqu@cpsupervisor}}%
+        \cqu@graduatecoverfield{专业学位类别：}{\cqu@cdegreecategory}%
+        \ifdefempty{\cqu@cmajor}{}{\cqu@graduatecoverfield{专业领域：}{\cqu@cmajor}}%
+      \fi
+      \cqu@graduatecoverfield{研究方向：}{\cqu@cresearchdirection}%
+      \cqu@graduatecoverfield{答辩委员会主席：}{\cqu@cchair}%
+      \cqu@graduatecoverfield{授位时间：}{\cqu@mycdate}%
+    }}%
+    \endgroup
+  }}
+
+\newcommand{\cqu@defaultcoverdegree}{%
+  \ifcqu@master
+    \ifcqu@academic Master's Degree\else Professional Master's Degree\fi
+  \else
+    \ifcqu@academic Doctor of Philosophy\else Professional Doctoral Degree\fi
+  \fi}
+\newcommand{\cqu@resolvedcoverdegree}{%
+  \ifdefempty{\cqu@edegree}
+    {\ifdefempty{\cqu@edgree}{\cqu@defaultcoverdegree}{\cqu@edgree}}
+    {\cqu@edegree}}
+\newcommand{\cqu@graduatecoverEN}{%
+  \cqu@graduatecoverpage{%
+    \begingroup\rmfamily\setstretch{1}%
+    \let\cqu@coverdiscipline\cqu@emajor
+    \ifcqu@academic\else
+      \ifdefempty{\cqu@coverdiscipline}{\let\cqu@coverdiscipline\cqu@edegreecategory}{}%
+    \fi
+    \cqu@covertitle{313bp}{105.5bp}{405}{22}{25.4}{\textbf{\cqu@etitle}}%
+    \cqu@coverbadge{262.7bp}{211.69bp}%
+    \cqu@coverline{313bp}{365.1bp}{15}{A \ifcqu@master thesis\else dissertation\fi
+      \ submitted to Chongqing University}%
+    \cqu@coverline{313bp}{395.1bp}{15}{in partial fulfillment of the requirement}%
+    \cqu@coverline{313bp}{425.1bp}{15}{for the degree of}%
+    \cqu@covertitle{313bp}{455.1bp}{485}{15}{17}{\cqu@resolvedcoverdegree}%
+    \ifdefempty{\cqu@coverdiscipline}{}{%
+      \cqu@coverline{313bp}{485.1bp}{15}{in}%
+      \cqu@covertitle{313bp}{515.2bp}{485}{15}{17}{\cqu@coverdiscipline}}%
+    \cqu@coverline{313bp}{545.2bp}{15}{by}%
+    \cqu@coverline{313bp}{587.2bp}{18}{\textbf{\cqu@eauthor}}%
+    \cqu@covertitle{313bp}{647.2bp}{485}{18}{20}{\textbf{Supervisor: \cqu@esupervisor}}%
+    \ifcqu@academic
+      \ifdefempty{\cqu@ecosupervisor}{}{%
+        \cqu@covertitle{313bp}{685.2bp}{485}{18}{20}{\textbf{Co-supervisor: \cqu@ecosupervisor}}}%
+    \else
+      \ifdefempty{\cqu@epsupervisor}{}{%
+        \cqu@covertitle{313bp}{685.2bp}{485}{18}{20}{\textbf{Co-supervisor: \cqu@epsupervisor}}}%
+    \fi
+    \cqu@coverline{313bp}{749.2bp}{18}{\textbf{\cqu@myedate}}%
+    \endgroup
+  }}

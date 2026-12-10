@@ -202,6 +202,10 @@ FUNCTION {new.sentence}
   if$
 }
 
+% Match the component separator used by the bundled GB/T numerical style.
+FUNCTION {component.part.label}
+{ "slash" }
+
 FUNCTION {new.slash}
 { output.state before.all =
     'skip$

@@ -1,4 +1,4 @@
 interface:
   display_name: "重庆大学论文 Word 转 LaTeX"
   short_description: "将 Word 论文转为重庆大学论文格式，保留公式图表并编译检查版式"
-  default_prompt: "使用 $word-to-latex 将这篇 Word 论文转换为重庆大学论文格式，并检查生成的 PDF。"
+  default_prompt: "使用 $word-to-latex 转换这篇 Word 论文。开头一并确认课程或学位论文、适用的学位和作者身份选项，再核对生成的题名页、页眉和 PDF。"
