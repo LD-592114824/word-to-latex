@@ -2,6 +2,45 @@ from __future__ import annotations
 import os, shutil, subprocess, sys, json
 from pathlib import Path
 from inspect_log import inspect
+from paper_profile import THESIS_PDF_PAGES, BLIND_PDF_PAGES, CONFIDENTIAL_PDF_PAGES
+
+import pymupdf
+
+PRINT_RERUN = "CQU print layout requires a rerun"
+
+
+def prepare_front_print_pages(project: Path) -> None:
+    """Keep each nonblank supplied form page on the recto in a duplex PDF."""
+    declarations = []
+    manifest = project / "cqu-front-pages.tex"
+    for name in (*THESIS_PDF_PAGES, *BLIND_PDF_PAGES, *CONFIDENTIAL_PDF_PAGES):
+        path = project / "contents" / name
+        if not path.is_file():
+            continue
+        single_pages = []
+        duplex_pages = []
+        with pymupdf.open(path) as pdf:
+            for index, page in enumerate(pdf, 1):
+                # An explicit pdfpages blank also handles source pages without a content stream.
+                preview = page.get_pixmap(matrix=pymupdf.Matrix(.4, .4),
+                                          colorspace=pymupdf.csGRAY, alpha=False)
+                number = "{}" if min(preview.samples) == 255 else str(index)
+                if number != "{}" and len(duplex_pages) % 2:
+                    duplex_pages.append("{}")
+                single_pages.append(number)
+                duplex_pages.append(number)
+            added = len(duplex_pages) - len(pdf)
+        if added or "{}" in single_pages:
+            single = ",".join(single_pages)
+            duplex = ",".join(duplex_pages)
+            declarations.append(
+                rf"\cquRegisterFrontPrintPages{{contents/{name}}}{{{single}}}{{{duplex}}}{{{added}}}"
+            )
+    if declarations:
+        manifest.write_text("\n".join(declarations) + "\n", encoding="utf-8")
+    elif manifest.exists():
+        manifest.unlink()
+
 def exe(name):
     explicit = os.environ.get(name.upper())
     candidates = [explicit, shutil.which(name), Path.home()/".local/bin"/name]
@@ -24,6 +63,7 @@ def exe(name):
     raise RuntimeError(f"找不到 {name}；请安装 TeX Live/TinyTeX，或设置 {name.upper()} 为可执行文件的完整路径。")
 def compile_project(project, build):
     project=Path(project); build=Path(build); build.mkdir(parents=True,exist_ok=True)
+    prepare_front_print_pages(project)
     engine=exe("xelatex")
     environment = os.environ.copy()
     runtime = project.resolve().parents[1]/"runtime"
@@ -48,7 +88,14 @@ def compile_project(project, build):
         aux = (project / "main.aux").read_text(encoding="utf-8", errors="replace")
         if r"\bibdata{" not in aux or run([exe("bibtex"), "main"]):
             if run(latex):
-                run(latex)
+                if run(latex) and PRINT_RERUN in results[-1]["output"]:
+                    for _ in range(3):
+                        if not run(latex):
+                            break
+                        if PRINT_RERUN not in results[-1]["output"]:
+                            # Finalize links and page numbers after switching print mode.
+                            if not run(latex) or PRINT_RERUN not in results[-1]["output"]:
+                                break
     (build/"compile.log").write_text("\n\n".join(x["output"] for x in results),encoding="utf-8")
     validation=inspect(project/"main.log",build); return results,validation
 if __name__=="__main__":

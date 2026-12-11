@@ -1,0 +1,73 @@
+% Unsigned ordinary form. Positions in PDF points from the top-left of A4
+% follow the reference project's authscan.pdf. Use the current official
+% signed form when submitting the thesis. The reference scan's old final-page
+% assembly note is replaced by the 2023 front-matter order.
+\cleardoublepage
+\thispagestyle{style@empty}
+\begingroup
+\makeatletter
+\newcommand{\cqu@declarationline}[4]{%
+  \put(#1bp,-#2bp){\fontsize{#3bp}{#3bp}\selectfont #4}}
+\newcommand{\cqu@declarationheading}[2]{%
+  \cqu@coverline{315.36bp}{#1bp}{15.92}{%
+    \CJKfontspec[FakeBold=2.5]{SimHei}%
+    % Align the glyph baseline of the emboldened title box to the reference.
+    \raisebox{1.74bp}{\begin{CJKfilltwosides}{208.7bp}#2\end{CJKfilltwosides}}}}
+\newcommand{\cqu@declarationparagraph}[3]{%
+  \put(91.48bp,-#1bp){\vtop{%
+    \hsize=450bp \parskip=0pt
+    \fontsize{12bp}{18bp}\selectfont
+    \noindent\hspace*{#2bp}#3\par}}}
+\newcommand{\cqu@declarationrule}[3]{%
+  \put(#1bp,-#2bp){\rule[-.25bp]{#3bp}{.5bp}}}
+
+\AddToHookNext{shipout/foreground}{%
+  \rmfamily\songti\setstretch{1}\xeCJKsetup{PunctStyle=plain}%
+  \cqu@declarationheading{85.74}{学位论文独创性声明}%
+  \cqu@declarationparagraph{121.96}{24}{%
+    本人声明所呈交的\CJKunderline{\ifcqu@master 硕\else 博\fi}士学位论文%
+    《\CJKunderline{\cqu@ctitle}》是我个人在导师指导下进行的研究工作及取得的研究成果。%
+    尽我所知，除了文中特别加以标注和致谢的地方外，论文中不包含其他人已经发表或撰写过的研究成果。%
+    与我一同工作的同志对本研究所做的任何贡献均已在论文中作了明确的说明并表示了谢意。}%
+  \cqu@declarationline{91.48}{229.96}{13.92}{学位论文作者签名:}%
+  \cqu@declarationline{357.48}{229.96}{13.92}{签字日期:}%
+  \cqu@declarationline{91.48}{265.96}{13.92}{导师签名:}%
+  \cqu@declarationline{357.48}{265.96}{13.92}{签字日期:}%
+
+  \cqu@declarationheading{319.74}{学位论文使用授权书}%
+  \cqu@declarationparagraph{355.96}{30}{%
+    本学位论文作者完全了解重庆大学有关保留、使用学位论文的规定。%
+    学校有权按有关规定向国家有关部门或机构送交论文的复印件和电子版，允许论文被查阅和借阅。%
+    本人授权重庆大学可以将学位论文的全部或部分内容编入有关数据库进行检索，%
+    可以采用影印、缩印或其他复制手段保存、汇编学位论文，%
+    可以以电子、网络及其他数字媒体形式公开出版。}%
+  \cqu@declarationline{91.48}{463.96}{12}{作者签名：}%
+  \cqu@declarationline{313.48}{463.96}{12}{导师签名：}%
+  \cqu@declarationrule{151.48}{465.76}{90}%
+  \cqu@declarationrule{373.48}{465.76}{120}%
+  \cqu@declarationline{391.48}{481.96}{12}{年}%
+  \cqu@declarationline{433.48}{481.96}{12}{月}%
+  \cqu@declarationline{469.48}{481.96}{12}{日}%
+
+  \cqu@declarationline{91.48}{504.76}{12}{研究生学号：}%
+  \cqu@declarationrule{165.84}{508.24}{162}%
+  \cqu@declarationline{91.48}{528.76}{12}{所属学院：}%
+  \cqu@declarationrule{151.48}{530.2}{348}%
+  \cqu@declarationline{91.48}{552.76}{12}{毕业院校：}%
+  \cqu@declarationline{151.48}{552.76}{12}{\bfseries 重庆大学}%
+  \cqu@declarationrule{151.48}{554.56}{132.23}%
+  \cqu@declarationline{283.71}{552.76}{12}{毕业年月：}%
+  \cqu@declarationrule{341.09}{556.34}{162}%
+  \cqu@declarationline{397.71}{552.76}{12}{年}%
+  \cqu@declarationline{427.71}{552.76}{12}{月}%
+  \cqu@declarationline{91.48}{576.76}{12}{作者联系电话：}%
+  \cqu@declarationrule{173.19}{578.74}{332.4}%
+  \cqu@declarationline{91.48}{600.76}{12}{作者\ E\_mail：}%
+  \cqu@declarationrule{160.99}{603.67}{347.05}%
+
+  \cqu@declarationline{91.48}{655.96}{12}{%
+    \textbf{说明：}公开版排版样张。正式归档请将系统签署表单置于英文题名页之后。}%
+}
+\null\clearpage
+\makeatother
+\endgroup

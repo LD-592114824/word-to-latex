@@ -29,7 +29,9 @@ class PaperProfile:
     equation_index: bool = False
     bibliography_style: str = 'gbt7714-numerical'
     print_mode: str = 'auto'
-    cover_blank_backs: bool = True
+    cover_blank_backs: bool | None = None
+    declaration_version: str | None = None
+    submission: str = 'draft'
 
     @property
     def is_thesis(self) -> bool:
@@ -38,6 +40,10 @@ class PaperProfile:
     @property
     def latex_type(self) -> tuple[str, bool]:
         return DEGREES[self.degree] if self.is_thesis else ('doctor', True)
+
+    @property
+    def is_graduate(self) -> bool:
+        return self.is_thesis and self.degree != 'bachelor'
 
 
 def read_flag(options: dict, name: str, *, default: bool = False) -> bool:
@@ -72,6 +78,18 @@ def read_profile(path: Path) -> PaperProfile:
     confidential = read_flag(doc, 'confidential')
     if kind != 'thesis' and (blind_review or confidential):
         raise ValueError('blind_review 和 confidential 用于学位论文。')
+    declaration_version = doc.get('declaration_version')
+    if declaration_version not in (None, 'public', 'embargoed', 'confidential'):
+        raise ValueError('declaration_version 可选 public、embargoed 或 confidential。')
+    if declaration_version is not None and (degree in (None, 'bachelor') or blind_review):
+        raise ValueError('declaration_version 用于包含署名材料的研究生学位论文。')
+    if declaration_version is not None and confidential != (declaration_version == 'confidential'):
+        raise ValueError('涉密声明版本须与 document.confidential 一致。')
+    submission = doc.get('submission', 'draft')
+    if submission not in ('draft', 'archive'):
+        raise ValueError('document.submission 可选 draft 或 archive。')
+    if submission == 'archive' and (degree in (None, 'bachelor') or blind_review or declaration_version is None):
+        raise ValueError('研究生正式归档需使用署名版，并确认声明版本。')
     latex = config.get('latex', {})
     if not isinstance(latex, dict):
         raise ValueError('latex 配置必须是键值表。')
@@ -81,12 +99,16 @@ def read_profile(path: Path) -> PaperProfile:
     print_mode = latex.get('print_mode', 'auto')
     if print_mode not in ('auto', 'oneside', 'twoside'):
         raise ValueError('print_mode 可选 auto、oneside 或 twoside。')
+    blank_backs = latex.get('cover_blank_backs')
+    if blank_backs is not None:
+        blank_backs = read_flag(latex, 'cover_blank_backs')
     return PaperProfile(kind=kind, degree=degree, undergraduate_style=undergraduate_style,
                         blind_review=blind_review, confidential=confidential,
                         english_indexes=read_flag(latex, 'english_indexes'),
                         equation_index=read_flag(latex, 'equation_index'),
                         bibliography_style=style, print_mode=print_mode,
-                        cover_blank_backs=read_flag(latex, 'cover_blank_backs', default=True))
+                        cover_blank_backs=blank_backs, declaration_version=declaration_version,
+                        submission=submission)
 
 
 def template_path(root: Path) -> Path:
@@ -95,23 +117,19 @@ def template_path(root: Path) -> Path:
 
 THESIS_TITLE_PAGES = r'''
 \IfFileExists{contents/outer-cover.pdf}{%
-  \includepdf[pages=-,pagecommand={\thispagestyle{empty}}]{contents/outer-cover.pdf}%
+  \cquIncludePrintFrontPDF{contents/outer-cover.pdf}%
 }{}
 \IfFileExists{contents/title-pages.pdf}{%
-  \includepdf[pages=-,pagecommand={\thispagestyle{empty}}]{contents/title-pages.pdf}%
+  \cquIncludePrintFrontPDF{contents/title-pages.pdf}%
 }{\makecover}
-\IfFileExists{contents/approved-declaration.pdf}{%
-  \clearpage
-  \includepdf[pages=-,pagecommand={\thispagestyle{empty}}]{contents/approved-declaration.pdf}%
-}{}
 '''
 
 BLIND_TITLE_PAGES = r'''
 \IfFileExists{contents/blind-outer-cover.pdf}{%
-  \includepdf[pages=-,pagecommand={\thispagestyle{empty}}]{contents/blind-outer-cover.pdf}%
+  \cquIncludePrintFrontPDF{contents/blind-outer-cover.pdf}%
 }{}
 \IfFileExists{contents/blind-title-pages.pdf}{%
-  \includepdf[pages=-,pagecommand={\thispagestyle{empty}}]{contents/blind-title-pages.pdf}%
+  \cquIncludePrintFrontPDF{contents/blind-title-pages.pdf}%
 }{\makecover}
 '''
 
@@ -138,13 +156,35 @@ def title_pages_source(profile: PaperProfile) -> str:
     if profile.confidential:
         for name in THESIS_PDF_PAGES:
             source = source.replace(f'contents/{name}', f'contents/confidential-{name}')
-    return source
+    form = 'confidential-approved-declaration.pdf' if profile.confidential else 'approved-declaration.pdf'
+    if profile.submission == 'archive':
+        cover = 'confidential-outer-cover.pdf' if profile.confidential else 'outer-cover.pdf'
+        source = (
+            rf'\IfFileExists{{contents/{cover}}}{{}}{{\ClassError{{cquthesis}}'
+            rf'{{Missing university outer cover: {cover}}}{{Provide the approved cover PDF.}}}}'
+            + '\n' + source
+        )
+        draft = (
+            rf'\ClassError{{cquthesis}}{{Missing signed declaration: {form}}}'
+            '{Provide the signed university form.}'
+        )
+    elif profile.declaration_version == 'public':
+        draft = r'\cquauthpage'
+    else:
+        draft = ''
+    return source + (
+        rf'\IfFileExists{{contents/{form}}}{{\cquIncludePrintFrontPDF{{contents/{form}}}}}{{{draft}}}' + '\n'
+    )
 
 
 def main_source(profile: PaperProfile, chapter_numbers: tuple[int, ...]) -> str:
     degree, academic = profile.latex_type
-    options = (f'type={degree},academic={str(academic).lower()},bilinguallist=apart,'
-               f'printmode={profile.print_mode},openany')
+    chapter_start = 'openright' if profile.is_thesis else 'openany'
+    index_mode = 'apart' if profile.english_indexes else 'off'
+    options = (f'type={degree},academic={str(academic).lower()},bilinguallist={index_mode},'
+               f'printmode={profile.print_mode},{chapter_start}')
+    if profile.is_graduate:
+        options += ',graduateformat'
     if profile.blind_review:
         options += ',blindtrail'
     if profile.undergraduate_style == 'humanities':
@@ -155,14 +195,12 @@ def main_source(profile: PaperProfile, chapter_numbers: tuple[int, ...]) -> str:
     lines = [r'% !TeX program = xelatex', rf'\documentclass[{options}]{{cquthesis}}',
              r'\usepackage{cquthesis}', r'\graphicspath{{figures/}}',
              rf'\cqudocumenttype{{{mode}}}', r'\setcitestyle{super,square,comma}',
-             r'\setlength{\cquunifiedbaselineskip}{20pt}',
              r'\renewcommand{\normalsize}{\cqunormallinespacing}', r'\setstretch{1.0}']
-    if profile.is_thesis:
+    if profile.is_thesis and not profile.is_graduate:
         lines += [r'\AtEndPreamble{\setmainfont{Times New Roman}\setsansfont{Times New Roman}}']
-        if degree != 'bachelor':
-            lines += [r'\geometry{bottom=25mm,footskip=10mm}']
-            if not profile.cover_blank_backs:
-                lines += [r'\cqucoverblankbacksfalse']
+    if profile.is_graduate and profile.cover_blank_backs is not None:
+        setting = 'true' if profile.cover_blank_backs else 'false'
+        lines += [rf'\cqucoverblankbacks{setting}']
     lines += [r'\begin{document}', r'\normalsize', r'\input{contents/cover-info}',
               r'\input{contents/frontmatter_setup}']
     if profile.is_thesis:
@@ -171,9 +209,11 @@ def main_source(profile: PaperProfile, chapter_numbers: tuple[int, ...]) -> str:
     lines += [r'\frontmatter']
     if profile.is_thesis:
         lines += [r'\hypersetup{pageanchor=true}']
-    lines += [r'\makeabstract',
-              r'\setlength{\cftbeforetoctitleskip}{0pt}',
-              r'\setlength{\cftaftertoctitleskip}{20pt}', r'\tableofcontents',
+    lines += [r'\makeabstract']
+    if not profile.is_graduate:
+        lines += [r'\setlength{\cftbeforetoctitleskip}{0pt}',
+                  r'\setlength{\cftaftertoctitleskip}{20pt}']
+    lines += [r'\tableofcontents',
               r'\cquListPage{插图索引}{\listoffigures}',
               r'\cquListPage{表格索引}{\listoftables}']
     if profile.english_indexes:
@@ -187,6 +227,8 @@ def main_source(profile: PaperProfile, chapter_numbers: tuple[int, ...]) -> str:
               r'\IfFileExists{contents/abbreviate.tex}{\input{contents/abbreviate}}{}',
               r'\mainmatter', r'\normalsize']
     lines += [rf'\include{{contents/chapter{n}}}' for n in chapter_numbers]
+    if profile.is_graduate:
+        lines += [r'\cquFinishMainChapters']
     if not profile.is_thesis:
         lines += [r'\backmatter']
     lines += [r'\IfFileExists{ref/refs.bib}{%',
@@ -198,6 +240,11 @@ def main_source(profile: PaperProfile, chapter_numbers: tuple[int, ...]) -> str:
 
 def make_project(root: Path, profile: PaperProfile, title_tex: str = '',
                  chapter_numbers: tuple[int, ...] = (), *, replace: bool = False) -> Path:
+    if profile.submission == 'archive':
+        cover, _, declaration = selected_pages(profile)
+        missing = [name for name in (cover, declaration) if not (root / 'input' / name).is_file()]
+        if missing:
+            raise FileNotFoundError('请将学校封面和已签署声明放入 input/，缺少 ' + '、'.join(missing))
     output = root / 'output'
     project = output / 'project'
     if project.resolve() != root.resolve() / 'output/project':
@@ -238,4 +285,6 @@ def make_project(root: Path, profile: PaperProfile, title_tex: str = '',
     (project / 'contents/cover-info.tex').write_text(cover, encoding='utf-8')
     shutil.copy2(template / 'contents/frontmatter-blank.tex', project / 'contents/frontmatter_setup.tex')
     shutil.copy2(template / 'contents/backmatter_setup.tex', project / 'contents')
+    if profile.is_thesis:
+        shutil.copy2(template / 'contents/declaration-public-draft.tex', project / 'contents')
     return project

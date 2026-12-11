@@ -9,6 +9,12 @@
 % 优先修改下面这一处长度。
 \newlength{\cquunifiedbaselineskip}
 \setlength{\cquunifiedbaselineskip}{20pt}
+\newif\ifcquGraduateLayout
+\newif\ifcquAppendixText
+\ifcqu@graduateformat
+  \cquGraduateLayouttrue
+  \setlength{\cquunifiedbaselineskip}{20bp}
+\fi
 \renewcommand{\cqubibliographybaselineskip}{\cquunifiedbaselineskip}
 % 显示公式间距统一由模板控制。
 % 这里采用 IEEE/工科 SCI 期刊常见的 display math 排版逻辑：
@@ -41,8 +47,11 @@
   \@mathmargin\@centering%
 }
 \makeatother
-\newcommand{\cqunormallinespacing}{\fontsize{12pt}{\cquunifiedbaselineskip}\selectfont\cqudisplaymathspacing}
-\newcommand{\cqucaptionfont}{\fontsize{10.5pt}{\cquunifiedbaselineskip}\selectfont\rmfamily\songti}
+\newcommand{\cqunormallinespacing}{%
+  \fontsize{\ifcquGraduateLayout12bp\else12pt\fi}{\cquunifiedbaselineskip}\selectfont
+  \cqudisplaymathspacing}
+\newcommand{\cqucaptionfont}{%
+  \fontsize{\ifcquGraduateLayout10.5bp\else10.5pt\fi}{\cquunifiedbaselineskip}\selectfont\rmfamily\songti}
 \newcommand{\cqufrontmatterlistfont}{\setstretch{1.0}\fontsize{10.5pt}{\cquunifiedbaselineskip}\selectfont\cqudisplaymathspacing}
 
 
@@ -88,7 +97,8 @@
 %   2. 使用 tabularx 的 Y 列实现多列等宽、单元格内容居中；
 %   3. 表格中西文字体优先 Times New Roman，缺失时回退到
 %      TeX Gyre Termes X，再缺失时回退到 TeX Gyre Termes；
-%   4. 表格正文按 10pt 字号、20pt 实际基线距排版；
+%   4. 研究生表格正文继承所在章节字号，行支架固定为 20 磅；
+%      历史课程论文保留原表格字号和行距；
 %   5. 通过 \cqubicaption{中文标题}{英文标题} 生成中英文双语表题。
 %
 % 注意：普通数值、单位和乘号建议使用文本模式，例如 2 m × 2 m、0.500 m。
@@ -106,16 +116,25 @@
 \newcommand{\cqutablefont}{%
     % 隔离正文或其他环境中的 setspace 倍率，确保表格实际基线距为 20 pt。
     \setstretch{1.0}%
-    \cqutablelatinfont
-    \fontsize{10pt}{20pt}\selectfont
+    \ifcquGraduateLayout
+      \normalsize\cqutablelatinfont
+    \else
+      \cqutablelatinfont\fontsize{10pt}{20pt}\selectfont
+    \fi
 }
 
 \newcommand{\cqutablesetup}{%
     \cqutablefont
-    % \fontsize 的第二个参数只控制段落/单元格内部的多行基线；
-    % tabular/longtable 的单行行高仍由数组支架控制。当前 10 pt 表格字
-    % 在 arraystretch=1 时实测相邻行基线为 12.6 pt，因此统一放大到 20 pt。
-    \renewcommand{\arraystretch}{1.5873015873}%
+    % At the appendix text size, a 12.6 bp row strut needs scaling to 20 bp.
+    \ifcquAppendixText
+      \renewcommand{\arraystretch}{1.5873015873}%
+    \else
+      \ifcquGraduateLayout
+        \renewcommand{\arraystretch}{1}%
+      \else
+        \renewcommand{\arraystretch}{1.5873015873}%
+      \fi
+    \fi
 }
 
 \newcommand{\cqubicaption}[2]{%
@@ -153,12 +172,19 @@
     \begingroup
     \centering
     \cqutablesetup
-    \captionof*{table}{续表~\thetable\ #1\\Continued Table~\thetable\ #2}%
+    \captionof*{table}{\cqucontinuedtabcaption{#1}{#2}}%
 }{%
     \endgroup
     \addvspace{\baselineskip}%
 }
 
+
+\newcommand{\cqucontinuedtabcaption}[2]{%
+  \ifcquGraduateLayout
+    表~\thetable\ #1（续）%
+  \else
+    续表~\thetable\ #1%
+  \fi\\Continued Table~\thetable\ #2}
 
 %=========================================================
 % 跨页长表格命令模板化封装
@@ -211,7 +237,7 @@
     % 续表标题直接使用 caption*，与普通表格标题/长表格首页标题共用 caption 包的
     % 字号、行距、居中和题注到表格上边线的间距设置；避免使用额外 parbox/shortstack
     % 造成续表标题视觉行距与表 3.1 不一致。
-    \caption*{续表~\thetable\ #2\\Continued Table~\thetable\ #3}\\
+    \caption*{\cqucontinuedtabcaption{#2}{#3}}\\
     \toprule
     #5\\
     \midrule
@@ -728,22 +754,19 @@
 \AfterEndEnvironment{multline*}{\cqunormallinespacing\setlength{\parskip}{0pt}}
 
 \makeatletter
-\RenewDocumentEnvironment{denotation}{O{20mm} O{30mm}}{%
-  \chapter*{\heiti\cqu@denotation@name}%
-  \chaptermark{\cqu@denotation@name}\cqu@fixhead
-  \cqufrontmatterlistfont
-  \begin{cqu@denotation}[labelindent=#1,labelwidth=#2,]
-}{%
-  \end{cqu@denotation}%
+\renewcommand{\cqu@symboltableheading}[1]{%
+  \begingroup
+    % 参考 main.pdf 两张对照表的标题和首行基线分别为 115.68 和 150.20 bp。
+    % 在标题作用域内补偿统一正文行距带来的偏移。
+    \ifcquGraduateLayout
+      \ctexset{chapter/beforeskip=-1.315bp,chapter/afterskip=14.528bp}%
+    \else
+      \ctexset{chapter/beforeskip=-.51bp,chapter/afterskip=14.6bp}%
+    \fi
+    \chapter*{\heiti#1}%
+  \endgroup
 }
-\RenewDocumentEnvironment{abbreviate}{O{20mm} O{30mm}}{%
-  \chapter*{\heiti\cqu@abbreviate@name}%
-  \chaptermark{\cqu@abbreviate@name}\cqu@fixhead
-  \cqufrontmatterlistfont
-  \begin{cqu@abbreviate}[labelindent=#1,labelwidth=#2,]
-}{%
-  \end{cqu@abbreviate}%
-}
+\renewcommand{\cqu@symboltablefont}{\cqufrontmatterlistfont}
 \titlecontents{figure}
   [0pt] % 左边距
   {\cqufrontmatterlistfont 图~\parskip0pt\parindent0pt} % 字体设置和行距
@@ -1138,7 +1161,7 @@
         \setlength{\emergencystretch}{1em}%
         \indent\cqu@eabstract\par
       \endgroup
-      \vskip12bp
+      \vskip\ifcqu@graduateformat20bp\else12bp\fi\relax
       \cqu@put@kw{{\bfseries\cqu@ekw@title\cqu@title@separatorEN}}{\cqu@ekeywords}%
     }%
   }{}%
@@ -1173,14 +1196,71 @@
     \clearpage
     \chapter[\cqu@cabstract@tocname]{\cqu@cabstract@name}%
     \pagestyle{style@normal}%
-    \pagenumbering{Roman}%
     \begingroup
-      \setlength{\parindent}{2em}%
+      \setlength{\parindent}{2\ccwd}%
       \indent\cqu@cabstract\par
     \endgroup
-    \vskip12bp
+    \vskip\ifcqu@graduateformat20bp\else12bp\fi\relax
     \cqu@put@kw{{\heiti\cqu@ckw@title\cqu@title@separatorCN}}{\cqu@ckeywords}%
   \fi
   \cqu@makeenglishabstract
 }
+\makeatother
+
+\makeatletter
+\ifcqu@graduateformat
+  \AtEndPreamble{\setmainfont{Times New Roman}\setsansfont{Times New Roman}}
+  \ctexset{
+    chapter = {
+      beforeskip = 0bp, afterskip = 20bp,
+      nameformat = {\fontsize{16bp}{20bp}\selectfont},
+      titleformat = {\fontsize{16bp}{20bp}\selectfont}
+    },
+    section = {
+      format = {\rmfamily\heiti\fontsize{15bp}{20bp}\selectfont},
+      nameformat = {}, titleformat = {}, beforeskip = 20bp, afterskip = 0bp
+    },
+    subsection = {
+      format = {\rmfamily\heiti\fontsize{14bp}{20bp}\selectfont},
+      nameformat = {}, titleformat = {}, beforeskip = 0bp, afterskip = 0bp
+    }
+  }
+  % A section immediately after the chapter title uses the chapter's own gap.
+  \titlespacing*{\section}{0pt}{\if@nobreak 0pt\else20bp\fi}{0pt}
+  \titlespacing*{\subsection}{0pt}{0pt}{0pt}
+  \setlength{\cftbeforetoctitleskip}{0pt}
+  \setlength{\cftaftertoctitleskip}{20bp}
+  \setlength{\cftbeforeloftitleskip}{0pt}
+  \setlength{\cftafterloftitleskip}{20bp}
+  \setlength{\cftbeforelottitleskip}{0pt}
+  \setlength{\cftafterlottitleskip}{20bp}
+  \renewcommand{\cqufrontmatterlistfont}{%
+    \rmfamily\songti\setstretch{1.0}\fontsize{10.5bp}{20bp}\selectfont}
+  % CTeX's Windows Song family normally maps bold glyphs to Hei.
+  \IfFontExistsTF{SimSun}{%
+    \newCJKfontfamily\cquTocBoldSong[AutoFakeBold=2]{SimSun}%
+  }{\newcommand{\cquTocBoldSong}{\songti}}
+  \renewcommand{\cquTocChapterFont}{%
+    \rmfamily\bfseries\cquTocBoldSong\fontsize{14bp}{20bp}\selectfont}
+  \renewcommand{\cquTocSectionFont}{%
+    \rmfamily\bfseries\cquTocBoldSong\fontsize{10.5bp}{20bp}\selectfont}
+  \renewcommand{\cquTocSubsectionFont}{\rmfamily\songti\fontsize{10.5bp}{20bp}\selectfont}
+  \renewcommand{\cftsecindent}{10.5bp}
+  \renewcommand{\cftsubsecindent}{21bp}
+  \setlist[cquenum,1]{label=（\arabic*）,labelwidth=\widthof{（9）}}
+  \setlist[enumerate,1]{label=（\arabic*）,labelwidth=\widthof{（9）}}
+  \IfFontExistsTF{SimSun}{%
+    \newfontfamily\cquCircledFont{SimSun}%
+    \newcommand{\cqu@circledlistglyph}[1]{{\cquCircledFont\char\numexpr9311+#1\relax}}%
+  }{%
+    \newcommand{\cqu@circledlistglyph}[1]{\textcircled{\scriptsize#1}}%
+  }
+  \DeclareRobustCommand{\cquCircledListNumber}[1]{%
+    \ifnum\numexpr#1\relax<21\relax
+      \cqu@circledlistglyph{#1}%
+    \else
+      （#1）%
+    \fi}
+  \setlist[cquenum,2]{label=\cquCircledListNumber{\arabic*}}
+\fi
 \makeatother

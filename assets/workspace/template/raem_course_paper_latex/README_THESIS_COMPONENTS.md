@@ -13,6 +13,15 @@
 
 同等学力、国际生、联合培养或学院有特殊表单时，以其提供的题名页或格式文件为准。根据原稿和本专业的要求整理成果附件。学硕可按原材料列学术成果，专硕可列原稿实有的工程实践、应用验证或实践成果。正文事实和结果以原稿为准。
 
+## 独创性声明和使用授权书
+
+重庆大学 2023 年修订标准第 3.1.1 节将这两份表单列在英文题名页之后、中文摘要之前。第 3.2.3 节规定采用研究生管理信息系统的公开、缓公开或涉密版本，由作者和导师亲笔签名，并按论文公开情况填写。
+
+- 在 `document.declaration_version` 记录 `public`（公开）、`embargoed`（缓公开）或 `confidential`（涉密）。涉密还应按学校已确认的提交方式启用 `document.confidential`。
+- 公开或缓公开的签署 PDF 放到 `input/approved-declaration.pdf`，涉密放到 `input/confidential-approved-declaration.pdf`。已生成的工程也可放到 `contents/` 下相同位置。双面版将每张单面表单从右页起排。技能的 `compile` 阶段识别已经留空的背页，并补上缺少的背页。
+- 公开排版稿用 `\cquauthpage` 调用以 `authscan.pdf` 重建的样张，包括两个标题、签名和日期栏、下方信息栏及页底说明。表单写入本稿题名和学位，签名、日期和个人信息留空。页底说明采用 2023 年规定的前置顺序。缓公开和涉密使用学校表单，盲审省略声明。
+- 正式归档使用 `document.submission: archive`，并确认 `declaration_version`。提供学校统一外封面和作者、导师已亲笔签署的声明 PDF。核对表单版本、签署内容和论文公开状态。
+
 ## 添加已有内容
 
 `examples/components/` 里有可复制的填写底稿。把确实需要的文件复制到 `contents/` 后编辑，或在生成工程前放到工作副本的 `input/`。正文和空白示例分开管理。
@@ -21,16 +30,18 @@
 | --- | --- |
 | `denotation.tex` | 主要符号对照表，含目录条目。 |
 | `abbreviate.tex` | 缩略语对照表，含目录条目。需要按缩写字母排序时，可用 `python tools/sort_abbreviations.py contents/abbreviate.tex abbreviate.sorted.tex`。 |
-| `appendix.tex` | 原稿的代码、推导、补充图表及其他附录。每个 `\chapter` 自动编号为附录 A、B、C，图表和公式也使用附录编号。 |
+| `appendix.tex` | 原稿的代码、推导和补充图表。入口生成一个“附录”章，用 `\cquAppendixSection` 分节，目录及节标题显示 A.、B.、C.。图、表、式、算法和代码清单按节使用 A.1、B.1 等编号。 |
 | `achievements.tex` | 在学期间真实取得的论文、专利、科研项目或实践成果。 |
-| `dataset.tex` | 论文题名、关键词、作者、导师等著录信息的空白数据集。由学院提供的表格可直接替换。 |
+| `dataset.tex` | 取得学校附件 4 后按原表字段、顺序和说明填写，作为附录小节。 |
 | `ack.tex` | 原稿致谢正文。模板生成致谢标题、页眉与目录条目。 |
 
-编译顺序为参考文献、附录、成果、数据集、致谢。原稿有扩展部件时保留其内容。`prepare` 方式可适配富文本、图表和公式的位置。旧转换脚本可识别参考文献后的明确附录、成果、数据集和致谢标题，仍需按原稿复核。
+两张对照表以参考模板 `main.pdf` 第 15、17 页的标题和首行位置为基准。两列默认从版心左缘和左缘右方 20 mm 起排。原稿需要更宽的词条列时，可使用现有的两个长度参数调整词条缩进和列宽。双面版按每页的版心左缘核对，条目沿用 20 pt 基线距。
+
+编译顺序为参考文献、附录、致谢。成果和数据集属于同一个附录章。研究生附录正文为五号宋体、20 磅，致谢恢复正文格式。较长的 A、B 节可另起页，短节可以接排。旧工程中每项使用 `\chapter` 的内容文件仍按附录小节组合。
 
 ## 索引与编译
 
-- `latex.english_indexes: true` 生成英文图与表索引。图题使用 `\bicaption`，表题使用 `\cqubicaption` 或模板的长表环境。
+- 前置部分默认只生成中文图表索引，`latex.english_indexes` 设为 `false`。正文双语图题使用 `\bicaption`，双语表题使用 `\cqubicaption` 或模板的长表环境。
 - `latex.equation_index: true` 生成重要算式索引。在需索引的带编号公式之后写 `\listeq{中文题名}[English title]`。同时打开英文索引时，已填写英文名的公式也进入英文算式索引。
 - `latex.bibliography_style` 在 `gbt7714-numerical` 与 `cqunumerical` 中选择。`latex.print_mode` 支持 `auto`、`oneside` 和 `twoside`。用 `latexmk -xelatex main.tex` 或技能的编译阶段生成 PDF。
 

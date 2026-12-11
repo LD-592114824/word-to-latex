@@ -1,9 +1,10 @@
 % 只填写用户已提供或从原稿核实的题名、人员与学位信息。
 % 学术学位：cdegreecategory/edegreecategory 是学科门类，cmajor/emajor 是学科名称，合作导师填 ccosupervisor/ecosupervisor。
-% 专业学位：cdegreecategory/edegreecategory 是专业学位类别，cmajor/emajor 可填写专业领域，兼职导师填 cpsupervisor/epsupervisor。
+% 专业学位：cdegreecategory/edegreecategory 是专业学位类别。经系统确认按工程领域培养时，填写 cengineeringfield/eengineeringfield。
 % 本科：cmajor/emajor 填专业，studentid 填学号。助理导师和校外导师分别填写对应字段。
 % mycdate/myedate 供题名页日期使用。未提供的信息可留空。
-% 研究生英文页的学位名称可用 edegree 指定。英文的学科或专业领域填写 emajor。
+% 学硕填写 emastertrack=arts 或 science。学位名称 edegree 按学校核定英文填写，只写学位名称。
+% 学术学位的一级学科英文名称填 emajor。导师角色需自定义时使用 csupervisorrole/esupervisorrole。
 \cqusetup{
   ctitle={中文论文题名待填写},
   etitle={English title to be supplied},
@@ -12,8 +13,10 @@
   cassistsupervisor={}, eassistsupervisor={}, cextrasupervisor={}, eextrasupervisor={},
   cpsupervisor={}, epsupervisor={},
   ccosupervisor={}, ecosupervisor={},
-  cdegreecategory={}, edegreecategory={}, edegree={},
+  cdegreecategory={}, edegreecategory={}, edegree={}, emastertrack={},
   cmajor={}, emajor={},
+  cengineeringfield={}, eengineeringfield={},
+  csupervisorrole={}, esupervisorrole={},
   cresearchdirection={}, eresearchdirection={},
   cchair={}, echair={},
   mycdate={}, myedate={}

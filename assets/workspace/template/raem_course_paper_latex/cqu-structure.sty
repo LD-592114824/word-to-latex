@@ -21,11 +21,56 @@
     \addcontentsline{lot}{table}{\protect\numberline{\thetable}#1}%
   \fi\fi}
 
-\newcommand{\cquStartAppendices}{%
-  \ctexset{appendix={numbering=true,name={附录\space,},number=\Alph{chapter}}}%
-  \appendix
-  \@backmatterfalse
-  \ctexset{section/name={},section/number=\thesection,subsection/number=\thesubsection}}
+\newcommand{\cqu@appendixobjectnumber}[1]{%
+  \Alph{section}.\arabic{#1}}
+
+\NewDocumentCommand{\cquAppendixSection}{o m}{%
+  \IfNoValueTF{#1}{\cqu@appendixsection{#2}}{\cqu@appendixsection[#1]{#2}}%
+  \setcounter{figure}{0}%
+  \setcounter{table}{0}%
+  \setcounter{equation}{0}%
+  \setcounter{lstlisting}{0}%
+  \setcounter{algocf}{0}}
+
+\newenvironment{cquappendices}{%
+  \chapterstar{附\hspace{2\ccwd}录}%
+  \let\cqu@appendixsection\cqu@originsection
+  \setcounter{section}{0}%
+  \renewcommand{\thesection}{\Alph{section}}%
+  \renewcommand{\thesubsection}{\thesection.\arabic{subsection}}%
+  \renewcommand{\thefigure}{\cqu@appendixobjectnumber{figure}}%
+  \renewcommand{\thetable}{\cqu@appendixobjectnumber{table}}%
+  \renewcommand{\theequation}{\cqu@appendixobjectnumber{equation}}%
+  \renewcommand{\thelstlisting}{\cqu@appendixobjectnumber{lstlisting}}%
+  \renewcommand{\thealgocf}{\cqu@appendixobjectnumber{algocf}}%
+  \def\theHsection{cquappendix.\arabic{section}}%
+  \def\theHsubsection{\theHsection.\arabic{subsection}}%
+  \def\theHfigure{\theHsection.\arabic{figure}}%
+  \def\theHtable{\theHsection.\arabic{table}}%
+  \def\theHequation{\theHsection.\arabic{equation}}%
+  \def\theHlstlisting{\theHsection.\arabic{lstlisting}}%
+  \def\theHalgocf{\theHsection.\arabic{algocf}}%
+  \ctexset{section/name={,.},section/number=\thesection,
+    section/aftername={\enspace},subsection/number=\thesubsection}%
+  \RenewDocumentCommand{\section}{s o m}{%
+    \IfBooleanTF{##1}{\cqu@appendixsection*{##3}}{%
+      \IfNoValueTF{##2}{\cquAppendixSection{##3}}{\cquAppendixSection[##2]{##3}}}}%
+  % Old projects used a chapter for each letter. Keep their nested sections.
+  \RenewDocumentCommand{\chapter}{s o m}{%
+    \let\section\subsection
+    \IfNoValueTF{##2}{\cquAppendixSection{##3}}{\cquAppendixSection[##2]{##3}}}%
+  \ifcqu@graduateformat
+    \cquAppendixTexttrue
+    \renewcommand{\cqunormallinespacing}{%
+      \rmfamily\songti\fontsize{10.5bp}{20bp}\selectfont\cqudisplaymathspacing}%
+    \renewcommand{\normalsize}{\cqunormallinespacing}%
+    \normalsize
+    \setlength{\parskip}{0pt}%
+  \fi
+}{\par}
+
+\newcommand{\cquFinishMainChapters}{%
+  \ifcqu@graduateformat\@openrightfalse\fi}
 
 \providecommand{\circled}[1]{%
   \tikz[baseline=(char.base)]{\node[shape=circle,draw,inner sep=1pt] (char) {#1};}}

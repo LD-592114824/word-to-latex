@@ -10,6 +10,10 @@ document:
   blind_review: false
   # Enable after the user confirms that the school requires confidential forms.
   confidential: false
+  # Graduate non-blind copies: public, embargoed, or confidential, as confirmed by the author.
+  declaration_version: null
+  # draft may use an unsigned public layout sample. archive requires approved PDFs.
+  submission: draft
   language: zh-CN
   preserve_text_verbatim: true
 paths:
@@ -24,9 +28,9 @@ latex:
   bibliography_backend: bibtex
   bibliography_style: gbt7714-numerical
   print_mode: auto
-  # Generated graduate title pages follow the reference PDF's two blank backs.
-  # Set false for a continuous electronic copy. Supplied title-page PDFs keep their own page order.
-  cover_blank_backs: true
+  # Null inserts backs for duplex printing. true also preserves backs in single-sided copies.
+  cover_blank_backs: null
+  # The front matter lists figures and tables in Chinese. Both caption languages remain in the body.
   english_indexes: false
   equation_index: false
   max_compile_passes: 4

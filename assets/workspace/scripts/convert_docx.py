@@ -200,9 +200,10 @@ def backmatter_heading(text: str) -> tuple[str, str] | None:
     """Recognize explicitly titled post-text sections in the manuscript."""
     if text.endswith(("。", "！", "？")):
         return None
-    appendix = re.fullmatch(r"附\s*录(?:(?:\s*[A-Z](?=[\s.:：、]|$)|[\s.:：、]+)[\s.:：、]*(.*))?", text)
+    appendix = re.fullmatch(r"附\s*录(?:\s*([A-Z])[\s.．:：、]*(.*)|[\s.．:：、]+(.+))?", text)
     if appendix:
-        return "appendix.tex", (appendix[1] or "").strip()
+        title = (appendix[2] or appendix[3] or "").strip()
+        return "appendix.tex", title or ("补充材料" if appendix[1] else "")
     if re.fullmatch(r"致\s*谢", text):
         return "ack.tex", ""
     if text == "学位论文数据集":
@@ -288,18 +289,22 @@ def convert(root: Path, reference_layout: bool = False, profile: PaperProfile | 
             in_references = True
             continue
         heading = backmatter_heading(raw)
+        if not heading and current == "appendix.tex":
+            appendix_section = re.fullmatch(r"[A-Z][.．、:：]\s*(\S.*)", raw)
+            if appendix_section and not raw.endswith(("。", "！", "？")):
+                heading = ("appendix.tex", appendix_section[1])
         if heading:
             flush_code_lines()
             current, section_title = heading
             in_references = False
             section_blocks = blocks.setdefault(current, [])
             if section_title:
-                section_blocks.append(r"\chapter{" + tex(section_title) + "}")
+                section_blocks.append(r"\cquAppendixSection{" + tex(section_title) + "}")
             continue
         if in_references:
             continue
         if current == "appendix.tex" and raw and not blocks[current]:
-            blocks[current].append(r"\chapter{补充材料}")
+            blocks[current].append(r"\cquAppendixSection{补充材料}")
         if paragraph_index in DISPLAY_EQUATIONS:
             flush_code_lines()
             if current is not None:

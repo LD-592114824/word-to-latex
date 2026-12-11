@@ -4,18 +4,18 @@
 
 ## 同一份演示稿的排版前后对照
 
-《一阶低通滤波的时域响应与参数对比》使用合成信号，左列由 Microsoft Word 渲染原稿，右列截自 XeLaTeX 编译的学术硕士学位论文。表格和清单跨页的截图拼接了分页处的页面片段。
+《一阶低通滤波的时域响应与参数对比》使用合成信号。左列为 Microsoft Word 渲染的原稿，右列为按重庆大学 2023 年修订标准更新模板后编译的学术硕士演示稿。截图中的页码按 PDF 文件从第一页起算，跨页示例截取相邻两页的分页处。
 
 ### 公式与伪代码
 
-| Word 初稿 · 第 2 页 | LaTeX PDF · 第 15 页 |
+| Word 初稿 · 第 2 页 | LaTeX PDF · 第 12 页 |
 | --- | --- |
 | <img src="docs/comparison/equations-and-pseudocode-word.png" width="380" alt="Word 初稿中的公式与伪代码"> | <img src="docs/comparison/equations-and-pseudocode-latex.png" width="380" alt="LaTeX PDF 中的公式、伪代码和框外留白"> |
 
 <details>
 <summary>插图与三线表</summary>
 
-| Word 初稿 · 第 3 页 | LaTeX PDF · 第 17–18 页 |
+| Word 初稿 · 第 3 页 | LaTeX PDF · 第 14–15 页 |
 | --- | --- |
 | <img src="docs/comparison/figures-and-table-word.png" width="380" alt="Word 初稿中的单图、子图和表格"> | <img src="docs/comparison/figures-and-table-latex.png" width="380" alt="LaTeX PDF 中的双语图题、子图和三线表"> |
 
@@ -24,22 +24,33 @@
 <details>
 <summary>Python 代码清单</summary>
 
-| Word 初稿 · 第 2 页 | LaTeX PDF · 第 16 页 |
+| Word 初稿 · 第 2 页 | LaTeX PDF · 第 13 页 |
 | --- | --- |
 | <img src="docs/comparison/python-listing-word.png" width="380" alt="Word 初稿中的 Python 递推函数"> | <img src="docs/comparison/python-listing-latex.png" width="380" alt="LaTeX PDF 中带双语题名、行号和上下横线的递推函数"> |
 
 </details>
 
 <details>
-<summary>附录 A 的跨页续表与附录 B 的跨页代码</summary>
+<summary>附录中的跨页续表与跨页代码</summary>
 
-| Word 初稿 · 第 4–5 页 | LaTeX PDF · 第 21–22 页 |
+| Word 初稿 · 第 4–5 页 | LaTeX PDF · 第 18–19 页 |
 | --- | --- |
 | <img src="docs/comparison/continued-table-word.png" width="380" alt="Word 初稿中参数扫描表的分页处"> | <img src="docs/comparison/continued-table-latex.png" width="380" alt="LaTeX PDF 中带中英文续表题名与重复表头的跨页表"> |
 
-| Word 初稿 · 第 5 页 | LaTeX PDF · 第 23–24 页 |
+| Word 初稿 · 第 5 页 | LaTeX PDF · 第 19–20 页 |
 | --- | --- |
 | <img src="docs/comparison/continued-listing-word.png" width="380" alt="Word 初稿中参数扫描脚本的末尾"> | <img src="docs/comparison/continued-listing-latex.png" width="380" alt="LaTeX PDF 中代码清单的上下横线、续页题名和连续行号"> |
+
+</details>
+
+<details>
+<summary>公开版声明样张与附录目录</summary>
+
+声明样张按参考工程的 `authscan.pdf` 重建，签名和个人信息栏留空。正式归档使用学校系统发布并已签署的对应表单。目录中只有一个“附录”章，章下各节显示为 A.、B. 等。
+
+| LaTeX 声明样张 · 第 3 页 | LaTeX 目录 · 第 6 页 |
+| --- | --- |
+| <img src="docs/comparison/declaration-latex.png" width="380" alt="重建的学位论文独创性声明和使用授权书样张"> | <img src="docs/comparison/appendix-toc-latex.png" width="380" alt="目录中的单个附录章和带句点的 A、B 两节"> |
 
 </details>
 

@@ -1,8 +1,9 @@
 % Optional files are supplied from this manuscript. The sample files live in examples/components.
-\cquStartAppendices
-\IfFileExists{contents/appendix.tex}{\input{contents/appendix}}{}
+\def\cquAppendixInputs{}
+\IfFileExists{contents/appendix.tex}{\appto\cquAppendixInputs{\input{contents/appendix}}}{}
 \cquIfBlindTF{}{%
-  \IfFileExists{contents/achievements.tex}{\input{contents/achievements}}{}%
-  \IfFileExists{contents/dataset.tex}{\input{contents/dataset}}{}%
-  \IfFileExists{contents/ack.tex}{\chapterstar{致谢}\input{contents/ack}}{}%
+  \IfFileExists{contents/achievements.tex}{\appto\cquAppendixInputs{\input{contents/achievements}}}{}%
+  \IfFileExists{contents/dataset.tex}{\appto\cquAppendixInputs{\input{contents/dataset}}}{}%
 }
+\ifdefempty{\cquAppendixInputs}{}{\begin{cquappendices}\cquAppendixInputs\end{cquappendices}}
+\cquIfBlindTF{}{\IfFileExists{contents/ack.tex}{\chapterstar{致谢}\normalsize\input{contents/ack}}{}}

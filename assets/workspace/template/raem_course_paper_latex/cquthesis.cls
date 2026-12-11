@@ -41,9 +41,10 @@ setkeys=\kvsetkeys}
 \DeclareComplementaryOption{proffesionalmaster}{academic}
 \DeclareBoolOption[false]{openany}
 \DeclareComplementaryOption{openright}{openany}
-\DeclareBoolOption[false]{blankleft}
+\DeclareBoolOption[true]{blankleft}
 \DeclareBoolOption[false]{abstractopenright}
 \DeclareBoolOption[false]{blindtrail}
+\DeclareBoolOption[false]{graduateformat}
 \newif\if@onesideprint
 \newif\if@twosideprint
 \newif\if@autoprint
@@ -161,10 +162,34 @@ CJKbookmarks=true}
 unicode=true,
 CJKbookmarks=false}
 \fi
-\let\cqu@cleardoublepage\cleardoublepage
+\newcount\cqu@printblankpages
+\newcount\cqu@printprefixpages
+\newcount\cqu@printprefixblanks
+\newcommand{\cqu@printblankpage}{%
+  \global\advance\cqu@printblankpages\@ne
+  \ifcqu@blankleft\thispagestyle{style@empty}\fi
+  \null\clearpage}
 \renewcommand{\cleardoublepage}{%
-\clearpage{\ifcqu@blankleft\pagestyle{style@empty}\fi\cqu@cleardoublepage}
+\clearpage
+\if@twoside
+  \ifodd\ReadonlyShipoutCounter
+    \cqu@printblankpage
+  \fi
+\fi
 }%\cleardoublepage
+\newcommand{\cquRegisterFrontPrintPages}[4]{%
+  \csdef{cqu@frontpages@#1}{%
+    \if@twoside
+      \global\advance\cqu@printblankpages by #4\relax
+      \includepdf[pages={#3},pagecommand={\thispagestyle{empty}}]{#1}%
+    \else
+      \includepdf[pages={#2},pagecommand={\thispagestyle{empty}}]{#1}%
+    \fi}}
+\newcommand{\cquIncludePrintFrontPDF}[1]{%
+  \cleardoublepage
+  \ifcsdef{cqu@frontpages@#1}{\csuse{cqu@frontpages@#1}}%
+    {\includepdf[pages=-,pagecommand={\thispagestyle{empty}}]{#1}}}
+\InputIfFileExists{cqu-front-pages.tex}{}{}
 \newcommand\cqu@addblankpage{%
 \afterpage{%
 {\null\ifcqu@blankleft\pagestyle{style@empty}\fi\clearpage}}}
@@ -172,6 +197,11 @@ CJKbookmarks=false}
 \renewcommand{\frontmatter}{%
 \@backmatterfalse
 \cleardoublepage
+\ifcqu@graduateformat
+  \global\cqu@printprefixpages=\ReadonlyShipoutCounter
+  \global\cqu@printprefixblanks=\cqu@printblankpages
+\fi
+\@openrightfalse
 \pagenumbering{Roman}
 \pagestyle{style@normal}
 \ctexset{chapter/numbering = false,}
@@ -179,6 +209,7 @@ CJKbookmarks=false}
 \renewcommand{\mainmatter}{%
 \@backmatterfalse
 \cleardoublepage
+\ifcqu@openany\@openrightfalse\else\@openrighttrue\fi
 \pagenumbering{arabic}
 \pagestyle{style@normal}
 \ctexset{chapter/numbering = true,}
@@ -197,14 +228,34 @@ subsection/number = \CTEXthesection{}\arabic{subsection},}%
 a4paper, ignoreall, nomarginpar,
 inner=25mm, outer=25mm, top=30mm, bottom=28mm,
 bindingoffset=10mm, head=16mm, headsep=11mm, foot=12mm, footnotesep=5mm}
-\RequirePackage{totcount}
-\regtotcounter[auxfile=maxpage.aux]{page}
-\if@autoprint
-\ifcqu@bachelor
-\ifnum\totvalue{page}>70 \@twosideprinttrue\else\@onesideprinttrue\fi 
-\else
-\ifnum \totvalue{page}>60 \@twosideprinttrue\else\@onesideprinttrue\fi
+\ifcqu@graduateformat
+  % Page-number baseline is 15 mm from the paper edge.
+  \geometry{bottom=25mm,footskip=10mm}
 \fi
+% Count shipped pages across numbering resets. Exclude blank backs added
+% by the class so a duplex run does not increase its own print threshold.
+\if@autoprint
+  \newread\cqu@printread
+  \newwrite\cqu@printwrite
+  \def\cqu@printpages{0}%
+  \openin\cqu@printread=\jobname.cquprint\relax
+  \ifeof\cqu@printread\else
+    \read\cqu@printread to \cqu@printpages
+  \fi
+  \closein\cqu@printread
+  \ifnum\cqu@printpages>70 \@twosideprinttrue\else\@onesideprinttrue\fi
+  \AddToHook{enddocument/afterlastpage}{%
+    \edef\cqu@printpages{\number\numexpr
+      \ReadonlyShipoutCounter-\cqu@printblankpages
+        -\cqu@printprefixpages+\cqu@printprefixblanks\relax}%
+    \immediate\openout\cqu@printwrite=\jobname.cquprint\relax
+    \immediate\write\cqu@printwrite{\cqu@printpages}%
+    \immediate\closeout\cqu@printwrite
+    \ifnum\cqu@printpages>70
+      \if@onesideprint\ClassWarningNoLine{cquthesis}{CQU print layout requires a rerun}\fi
+    \else
+      \if@twosideprint\ClassWarningNoLine{cquthesis}{CQU print layout requires a rerun}\fi
+    \fi}%
 \fi
 \if@onesideprint
 \ClassWarning{cquthesis}{Printing under oneside mode.}{}
@@ -238,10 +289,14 @@ bindingoffset=10mm, head=16mm, headsep=11mm, foot=12mm, footnotesep=5mm}
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\footrulewidth}{0pt}}
 \newcommand{\cqu@fixhead}{%
+\ifcqu@graduateformat
+  \thispagestyle{style@normal}%
+\else
 \if@twosideprint %仅双页打印需要修正
 \checkoddpage
 \ifoddpage\relax\else
 \thispagestyle{style@fixhead}
+\fi
 \fi
 \fi
 }%\cqu@fixhead
@@ -348,9 +403,10 @@ text-micro = {\textmu},
 \captionsetup[bi-second]{bi-second}
 \DeclareFloatingEnvironment[fileext=lofEN]{figuresEN}[\shortfigurenameEN][\listoffiguresnameEN]
 \DeclareFloatingEnvironment[fileext=lotEN]{tablesEN}[\shorttablenameEN][\listoftablesnameEN]
-\if@bicombined\relax
+\if@bioff
+  \captionsetup[bi-second]{list=false}
 \else
-\captionsetup[bi-second]{listtype+=sEN}
+  \if@biapart\captionsetup[bi-second]{listtype+=sEN}\fi
 \fi
 \if@biapart\relax
 \else
@@ -360,7 +416,7 @@ text-micro = {\textmu},
 \let\listofequationsEN\relax
 }%AtBeginDocument
 \fi
-\AtBeginEnvironment{tabularx}{\begingroup\zihao{5}}
+\AtBeginEnvironment{tabularx}{\begingroup\ifcqu@graduateformat\else\zihao{5}\fi}
 \AtEndEnvironment{tabularx}{\endgroup}
 \setlength{\tabcolsep}{12pt}
 \renewcommand{\tabularxcolumn}[1]{m{#1}}
@@ -508,6 +564,11 @@ language=Python}
 \cqu@def@term{eresearchdirection}
 \cqu@def@term{cchair}
 \cqu@def@term{echair}
+\cqu@def@term{emastertrack}
+\cqu@def@term{cengineeringfield}
+\cqu@def@term{eengineeringfield}
+\cqu@def@term{csupervisorrole}
+\cqu@def@term{esupervisorrole}
 \def\cqu@parse@keywords#1{
 \define@key{cqu}{#1}{\csname #1\endcsname{##1}}
 \expandafter\gdef\csname cqu@#1\endcsname{}
@@ -590,13 +651,16 @@ pdfsubject = {\cqu@thesistypenameCN},
 pdfkeywords = {\cqu@ckeywords},
 pdfcreator = {CQUThesis--v\version, a LaTeX template.}
 }
+\cleardoublepage
 \phantomsection
 \pdfbookmark[-1]{\cqu@ctitle}{ctitle}
 \ifcqu@bachelor
   \cqu@undergraduatecoverCN
+  \cleardoublepage
   \cqu@undergraduatecoverEN
 \else
   \cqu@graduatecoverCN
+  \cleardoublepage
   \cqu@graduatecoverEN
 \fi
 \endgroup
@@ -628,44 +692,7 @@ pdfcreator = {CQUThesis--v\version, a LaTeX template.}
 \box\cqu@kw#2\par
 \endgroup}
 \NewDocumentCommand{\cqu@makeauth}{o}{%
-\clearpage
-\thispagestyle{style@empty}
-\IfNoValueTF{#1}{%
-\rule{0mm}{5mm}
-\begin{center}
-\zihao{3}
-\begin{CJKfilltwosides}{6\ccwd}
-\heiti{}\cqu@innotitle
-\end{CJKfilltwosides}
-\end{center}
-\vspace{2mm}
-\zihao{-4}
-\par\cqu@innobody
-\\[5mm]
-\par\cqu@innosignature\hfill\cqu@signdate
-\vspace{15mm}
-\begin{center}
-\zihao{3}\heiti
-\cqu@authtitle
-\end{center}
-\vspace{2mm}
-\zihao{-4}
-\par\cqu@authbody
-\\[15mm]
-\begin{minipage}{\textwidth}
-\begin{minipage}{15\ccwd}
-\cqu@authsignaturestu\\[10mm]
-\cqu@signdate
-\end{minipage}
-\hfill
-\begin{minipage}{15\ccwd}
-\cqu@authsignaturesup\\[10mm]
-\cqu@signdate
-\end{minipage}
-\end{minipage}
-}{
-\includepdf{#1}
-}
+\IfNoValueTF{#1}{\input{contents/declaration-public-draft}}{\cquIncludePrintFrontPDF{#1}}%
 }%\cqu@makeauth
 \let\cquauthpage\cqu@makeauth
 \newlist{cqu@denotation}{description}{1}
@@ -679,10 +706,12 @@ labelwidth = 25mm,
 labelsep* = 5mm,
 itemindent = 0mm,
 }%\setlist
-\NewDocumentEnvironment{denotation}{O{20mm} O{30mm}}{%
-\chapter*{\heiti\cqu@denotation@name}
+\newcommand{\cqu@symboltableheading}[1]{\chapter*{\heiti#1}}
+\newcommand{\cqu@symboltablefont}{\zihao{5}}
+\NewDocumentEnvironment{denotation}{O{0mm} O{15mm}}{%
+\cqu@symboltableheading{\cqu@denotation@name}
 \chaptermark{\cqu@denotation@name}\cqu@fixhead
-\zihao{5}\begin{cqu@denotation}[labelindent = #1,labelwidth=#2,]
+\cqu@symboltablefont\begin{cqu@denotation}[labelindent = #1,labelwidth=#2,]
 }{
 \end{cqu@denotation}}%\denotation
 \newlist{cqu@abbreviate}{description}{1}
@@ -696,12 +725,12 @@ labelwidth = 25mm,
 labelsep* = 5mm,
 itemindent = 0mm,
 }%\setlist
-\NewDocumentEnvironment{abbreviate}{O{20mm} O{30mm}}{%
-\chapter*{\heiti\cqu@abbreviate@name}
+\NewDocumentEnvironment{abbreviate}{O{0mm} O{15mm}}{%
+\cqu@symboltableheading{\cqu@abbreviate@name}
 \chaptermark{\cqu@abbreviate@name}\cqu@fixhead
-\zihao{5}\begin{cqu@abbreviate}[labelindent = #1,labelwidth=#2,]
+\cqu@symboltablefont\begin{cqu@abbreviate}[labelindent = #1,labelwidth=#2,]
 }{
-\end{cqu@abbreviate}}%\denotation
+\end{cqu@abbreviate}}%\abbreviate
 \setcounter{tocdepth}{2}
 \setcounter{secnumdepth}{3}
 \setlength{\cftbeforechapskip}{1mm}
@@ -757,8 +786,8 @@ itemindent = 0mm,
 \renewcommand{\cftchapleader}{\cftdotfill{\cftchapdotsep}}
 \renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
 \ifcqu@continuoustoc\relax\else
-\renewcommand{\@cfttocstart}{\cleardoublepage}
-\renewcommand{\@cfttocfinish}{\cleardoublepage}
+\renewcommand{\@cfttocstart}{\clearpage}
+\renewcommand{\@cfttocfinish}{\clearpage}
 \fi
 \newcommand{\chapterstar}[1]{%
 \chapter*{#1}%
@@ -772,8 +801,6 @@ itemindent = 0mm,
 \DeclareRobustCommand\inlinecite{\@inlinecite}
 \def\@inlinecite#1{\begingroup\let\@cite\NAT@citenum\citep{#1}\endgroup}
 \let\onlinecite\inlinecite
-\pretocmd{\bibliography}{%
-\clearpage\phantomsection\addcontentsline{toc}{chapter}{\cqu@bib@name}}{}{}
 \AtBeginDocument{%
 \pretocmd{\bibliography}{\begingroup\zihao{5}}{}{}
 \apptocmd{\bibliography}{\endgroup}{}{}
@@ -781,8 +808,7 @@ itemindent = 0mm,
 \renewcommand\@biblabel[1]{\zihao{5}[#1]}
 \providecommand{\cqubibliographybaselineskip}{20pt}
 \renewenvironment{thebibliography}[1]
-{\chapter*{{\heiti\cqu@bib@name}
-\@mkboth{\cqu@bib@name}{}}%
+{\chapterstar{\cqu@bib@name}%
 % The bibliography uses the document baseline at its own font size.
 \zihao{5}\fontsize{\f@size}{\cqubibliographybaselineskip}\selectfont
 \list{\@biblabel{\@arabic\c@enumiv}}%
