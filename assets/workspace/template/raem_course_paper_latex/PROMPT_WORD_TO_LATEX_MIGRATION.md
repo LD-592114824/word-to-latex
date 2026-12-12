@@ -114,7 +114,7 @@ Word 正文中常见的 “1. xxx；2. xxx；3. xxx” 这类编号段落，不�
 
 #### 1. 普通表格
 
-不跨页的普通三线表使用 `cqutable`：
+不跨页的正文普通三线表使用 `cqutable`：
 
 ```latex
 \begin{cqutable}
@@ -169,241 +169,18 @@ Word 正文中常见的 “1. xxx；2. xxx；3. xxx” 这类编号段落，不�
 5. 判断图片是否居中时，不仅检查 `figure` 环境是否有 `\centering`，还要检查图片文件本身的有效内容边界。若题注居中而图像本体视觉偏左/偏右，优先怀疑图片画布存在多余空白或 Word 裁剪信息未迁移，不要用 `\hspace` 强行移动图片。
 6. Word 中经过裁剪、压缩、旋转或设置透明背景的图片，迁移后应与 Word/PDF 原稿逐图对照，重点检查有效内容、留白、比例、位置和清晰度是否一致。
 7. 若一个图中包含多个子图，使用模板化多子图命令。
+8. 用 `\cqufigurecaption{中文主图题}{完整中文图题}{完整英文图题}` 为索引单独提供主图题。插图索引按图号收录每幅主图，包括正文题注引用了文献的图。索引短题只写主图题，子图标号、各子图说明和文献引用编号放在完整正文图题。续图使用原条目，编译后核对 `main.lof` 和 PDF 中的图号、题名、页码与链接。
 
-#### 1. 两个子图
+#### 图宽与分图约束
 
-偶数个子图时，两两一排，左右平分页面：
-
-```latex
-\begin{cqusubfigurefigure}[htbp]
-\cqusubfigpair{fig_a.png}{子图 A 标题}{fig:a}{fig_b.png}{子图 B 标题}{fig:b}
-\bicaption[中文主图题]{中文主图题}[English caption]{English caption}
-\label{fig:main}
-\end{cqusubfigurefigure}
-```
-
-#### 2. 三个子图
-
-奇数个子图时，最后独立出来的一个子图在所在行居中：
-
-```latex
-\begin{cqusubfigurefigure}[htbp]
-\cqusubfigpair{fig_a.png}{子图 A 标题}{fig:a}{fig_b.png}{子图 B 标题}{fig:b}
-\cqusubfigrowgap
-\cqusubfigsingle{fig_c.png}{子图 C 标题}{fig:c}
-\bicaption[中文主图题]{中文主图题}[English caption]{English caption}
-\label{fig:main}
-\end{cqusubfigurefigure}
-```
-
-#### 3. 四个或更多子图
-
-四个子图时，两排，每排两个；五个子图时，前四个两两排布，第五个居中。依此类推。
-
-```latex
-\begin{cqusubfigurefigure}[htbp]
-\cqusubfigpair{fig_a.png}{子图 A 标题}{fig:a}{fig_b.png}{子图 B 标题}{fig:b}
-\cqusubfigrowgap
-\cqusubfigpair{fig_c.png}{子图 C 标题}{fig:c}{fig_d.png}{子图 D 标题}{fig:d}
-\cqusubfigrowgap
-\cqusubfigsingle{fig_e.png}{子图 E 标题}{fig:e}
-\bicaption[中文主图题]{中文主图题}[English caption]{English caption}
-\label{fig:main}
-\end{cqusubfigurefigure}
-```
-
-### 八、公式迁移规则
-
-本模板采用 IEEE/工科期刊式公式排版风格。
-
-#### 1. 通用规则
-
-1. Word 行内公式转为 `$...$`。
-2. Word 独立公式转为 `equation`、`gather` 或 `aligned` 等 LaTeX 数学环境。
-3. 需要编号和引用的公式必须添加 `\label{equ:xxx}`。
-4. 正文引用公式使用 `\eqref{equ:xxx}`。
-5. 不要把公式截图插入正文。
-6. 公式环境前后不要留空行。
-7. 不要手写 `\vspace` 调整公式间距。
-
-#### 2. 公式环境选择
-
-单条编号公式使用 `equation`：
-
-```latex
-\begin{equation}
-E=mc^2.
-\label{equ:example}
-\end{equation}
-```
-
-相邻、编号不同、且希望每条公式各自逐行居中时，使用 `gather`，不要使用 `align`：
-
-```latex
-\begin{gather}
-\nabla\cdot\mathbf{v}=0,
-\label{equ:continuity}\\
-\rho\left(\frac{\partial \mathbf{v}}{\partial t}+\mathbf{v}\cdot\nabla\mathbf{v}\right)
-=-\nabla p+\nabla\cdot\boldsymbol{\tau}+\rho\mathbf{f}.
-\label{equ:momentum}
-\end{gather}
-```
-
-一个公式编号内部由多行组成时，使用 `equation + aligned`，并让每行左端对齐。不要用中间等号对齐：
-
-```latex
-\begin{equation}
-\begin{aligned}
-&u_i(y)=\frac{G_i}{2\eta}\left(h_i^2-y^2\right)
--\frac{\tau_{y,i}}{\eta}\left(h_i-|y|\right),\quad y_{0,i}\leq |y|\leq h_i,\\
-&u_{p,i}=u_i(y_{0,i}),\quad |y|<y_{0,i}.
-\end{aligned}
-\label{equ:velocity-profile}
-\end{equation}
-```
-
-只有当推导关系确实需要等号或关系符纵向对齐时，才使用 `align`。
-
-#### 3. 个别视觉异常公式
-
-若个别含高分式公式视觉上方留白明显偏大，模板提供：
-
-```latex
-\cqudisplaypullup
-```
-
-仅在确有视觉异常时，在公式前使用一次；不要改用手写 `\vspace`。
-
-### 九、代码清单迁移规则
-
-真实代码、需要编号和题名、需要引用行号的代码使用 `cqulisting`：
-
-```latex
-\begin{cqulisting}[language=Python]
-{中文代码清单标题}
-{English Code Listing Title}
-{lst:your_listing_label}
-def weighted_elevation_estimation(z, sigma_z_sq):
-    weights = 1.0 / (sigma_z_sq + 1e-6) /*@ \label{line:weights} @*/
-    elevation = np.sum(z * weights) / np.sum(weights) /*@ \label{line:elevation} @*/
-    return elevation
-\end{cqulisting}
-```
-
-正文引用：
-
-```latex
-加权高程估计的核心实现如\refcqulisting{lst:your_listing_label} 所示，
-其中\refcqulistingline{lst:your_listing_label}{line:weights} 给出了权重计算方式。
-```
-
-短代码片段、不需要编号和 caption 时，可用 `cqucode`。
-
-### 十、伪代码算法迁移规则
-
-算法原理、流程逻辑、递归过程、控制策略等使用 `cqualgorithm`：
-
-```latex
-\begin{cqualgorithm}[htbp]
-{alg:your_algorithm_label}
-{算法中文标题}
-{输入变量说明}
-{输出变量说明}
-初始化变量\;
-\For{循环条件}{
-    \If{判断条件}{
-        执行操作\;
-    }
-    \Else{
-        执行其他操作\;
-    }
-}
-\KwRet{返回结果}
-\end{cqualgorithm}
-```
-
-不要在伪代码中随意使用 `\BlankLine`。
-
-### 十一、主要符号表与缩略语表
-
-1. 主要符号表使用原模板 `denotation` 描述列表风格，不要改为三线表。
-2. 缩略语表使用原模板 `abbreviate` 描述列表风格，不要改为三线表。
-3. 保持模板中的列宽、左边距和 20 pt 行距。
-
-### 十二、参考文献迁移规则
-
-1. 如果 Word 中已有参考文献列表，应尽量转换为 `.bib`。
-2. 正文引用使用 `\cite{...}`。
-3. 摘要中不要引用参考文献。
-4. 参考文献顺序应与正文首次引用顺序一致，除非模板或学校要求另有规定。
-5. 迁移时注意把 Word 中的 `[1]`、`[2-4]` 等手写编号改为真正的 `\cite{...}`。
-6. 不能只把 Word 末尾参考文献列表写进 `.bib`。必须逐章扫描正文中所有手写引用编号，并建立“Word 编号—BibTeX key—正文 `\cite` 位置”的对应关系。
-7. BibTeX 默认只输出正文中被 `\cite` 或 `\nocite` 调用过的文献。若 Word 末尾有 18 篇而 LaTeX 只输出 10 篇，通常说明正文中只有 10 篇被成功转换为 `\cite`，或部分引用 key 写错。
-8. `\nocite{...}` 只能作为保留 Word 末尾未引用文献的临时补救措施，不能替代正文引用迁移。正式迁移应尽量把 Word 正文中出现的 `[1]`、`[5]`、`[2-4]` 等全部转换为真实 `\cite{ref1}`、`\cite{ref5}`、`\cite{ref2,ref3,ref4}`。
-9. 编译必须完整执行 `XeLaTeX -> BibTeX -> XeLaTeX -> XeLaTeX`，或使用配置正确的 `latexmk`。如果正文出现 `[?]`，说明该处文献引用没有被成功解析，需检查：`\cite{...}` 的 key 是否存在于 `.bib`、BibTeX 是否实际运行、`.bbl` 是否生成、是否需要从头重新编译。
-10. 最终检查时，应搜索 PDF 和源码中是否残留 `[?]`、`??`、`Citation ... undefined`、`There were undefined references`、`I didn't find a database entry for ...` 等提示。
+新稿按照 [插图宽度与分图对齐](README_SUBFIGURE_GRID_TEMPLATE.md) 排版。单个 Word 图片对象内部已拼合的画面作为一张图，保持其原有构图与比例。独立分图数为偶数，按两列排列。宽度、间距或对齐无解时，按图号列出原因并要求重新构图。
 
 
+## 公式行距
 
-### 十四、课程论文/毕业论文摘要页标题判断规则
-
-1. 迁移前必须判断文档类型：课程论文/课程报告与毕业论文应区别处理。
-2. 若为课程论文或课程报告，应在模板层设置：
-
-```latex
-\cqudocumenttype{coursepaper}
-```
-
-此时中文摘要页在“摘 要”上方显示论文中文大标题。该论文大标题必须居中对齐，采用二号黑体字号，不额外加粗；不要使用 `\bfseries` 或其他加粗命令。`摘 要` 标题采用三号黑体、不额外加粗；`摘 要` 与摘要正文之间相隔一行（按模板统一 20 pt 基线距理解）；摘要正文首段必须缩进两个中文字符，不能出现首行顶格。关键词等其余摘要部分保持模板原有格式不变。可按 Word 原稿视觉效果手动换行：
-
-```latex
-\cquabstractpagetitle{第一行\\第二行}
-```
-
-3. 若为毕业论文，应设置或保持默认：
-
-```latex
-\cqudocumenttype{thesis}
-```
-
-此时中文摘要页不在“摘 要”上方额外显示论文大标题，避免破坏毕业论文模板摘要页格式。
-4. 该判断必须封装在模板文件 `cquthesis.sty` 中，正文只调用 `\makeabstract`，不要在正文 `.tex` 中手写摘要标题格式。
-5. 课程论文摘要页标题应优先使用 `\cqusetup` 中的 `ctitle`；仅当 Word 原稿标题需要特定换行时，才使用 `\cquabstractpagetitle{...}`。
-6. 该标题样式应封装在 `cquthesis.sty` 的 `\cqu@makeabstract` 或相关模板命令中，正文文件只填写题名内容，不要在摘要正文中手写 `\zihao{2}`、`\heiti`、`\centering`、`\bfseries`、`\vspace` 等局部格式命令。
-7. 当课程论文题名较长且需要两行显示时，应在 `\cquabstractpagetitle{...}` 中使用 `\\` 指定换行；模板层应采用居中标题盒或等效方式输出该题名，避免 LaTeX 自动把第一行拆成三行或出现视觉偏移。
-
-### 十三、最终检查要求
-
-迁移完成后，请检查：
-
-1. 是否能完整编译生成 PDF；
-2. 是否存在未定义引用 `??`；
-3. 是否存在未定义文献引用，PDF 中是否仍有 `[?]`；
-4. Word 末尾参考文献数量与 LaTeX 输出数量是否一致；若数量不一致，是否是正文 `\cite` 漏迁移或 key 错误导致；
-5. 是否存在图片路径错误；
-6. Word 中被裁剪过的图片是否同步迁移了裁剪效果，是否存在原图隐藏空白重新出现导致的视觉不居中；
-7. 是否存在明显 overfull hbox；
-8. 普通表格是否使用 `cqutable`；
-9. 长表格是否使用 `cqulongtable`；编译生成 PDF 后必须渲染对应页面做视觉检查。若表格跨页，不要手工拆成两个表格，而应保留单个 `cqulongtable`，让上一页尽可能排满，剩余部分进入下一页，并在续页顶部显示“续表”和重复表头；若自动分页只把末尾少量行挤到下一页但未显示续表标题，可在同一个 `cqulongtable` 内、第一条续页数据前插入分页点触发续表标题，仍不得拆成两个表格；
-10. 代码清单是否使用 `cqulisting`，且代码清单题注应复刻表格题注：中文题名和英文题名使用与表格相同的双语标题格式，标题两行按 20 pt 基线距排版，题名到代码上边线不额外叠加空白；
-11. 伪代码算法是否使用 `cqualgorithm`；同页上下各留约一行，检查 `[H]` 紧接正文或公式时的框外留白；
-12. 正文编号段落是否使用 `cquenum`；
-13. 函数名、类名、文件名是否使用 `\cqufunc{...}`；
-14. 数字与单位是否使用 `\cquqty{...}{...}`；
-15. 相邻、编号不同的公式是否使用 `gather` 逐行居中；
-16. 同一编号内部多行公式是否左端对齐；
-17. 子图是否使用 `cqusubfigpair` / `cqusubfigsingle`；
-18. 主要符号表和缩略语表是否保持原模板描述列表风格；
-19. 表格或图片跳页时是否从页面上端开始显示；
-20. 目录、图表索引、主要符号表、缩略语表是否正常生成。
-
-最终请输出：
-
-1. 修改后的完整 LaTeX 工程压缩包；
-2. 重新编译生成的 PDF；
-3. 简短说明，列出主要迁移和格式处理情况。
-
----
+- 独立公式用 [分层公式间距](README_EQUATION_SPACING.md)。同页正文与公式盒上下净空各 10 磅，连续独立公式盒之间仅留一次 12 磅。正文仍按 20 磅基线排。续行和连等推导按 18 磅基线、至少 3 磅净空，共用编号的不同成员和分段函数各行按 20 磅基线、至少 4 磅净空。高分式、根号、求和等按行盒实际高度局部撑开。同构行用 `\cqumathsystem*` 或 `\cqumathaligned*[c]` 统一高度与深度。混合方程组用续行标记区分行间关系。主分式用显示样式，保留上下标和嵌套层级，清除手调行距及压缩。标题、图表、跨页按各自规则处理。
+- 行内、行间、图表题注、表格、伪代码和附录的数学内容均保留 LaTeX 数学模式，以 Times New Roman（新罗马）排变量、数字与支持的数学符号。变量按数学语义用斜体，数字、函数名、单位用正体，保留向量、矩阵的粗体和专用字母表。禁止用普通文本或图片代替公式。缺字体应明确报告。对新罗马不支持的符号、可伸缩定界符、根号或带上下限的大运算符使用专用数学字形，保留数学间距和上下标，交付时说明实际回退。
+- 编译至交叉引用稳定，核对 PDF 内嵌字体、缺字和越界，测量普通行及高公式的基线距、相邻块和正文的盒间净空，另查实际可见留白。逐项比对编号、右侧位置、续行运算符横坐标和大括号，不能用编号基线代替组内首末行。
 
 ## 额外提醒
 
@@ -431,13 +208,13 @@ def weighted_elevation_estimation(z, sigma_z_sq):
 
 1. 课程论文从标题和摘要页开始。学位论文按 [格式选择和题名页说明](README_FORMAT_PROFILES.md) 生成题名页或导入本稿的正式题名页。
 2. 课程论文摘要页上方的大标题采用 Word 式居中排版：标题盒宽度等于正文版心，自动换行不得超过正文宽度；写满的行自然接近正文左右边界，未写满的末行仍居中显示。不要使用字间拉伸式真正两端对齐，也不要用 `\makebox[\textwidth][s]{...}` 把短行强行撑满。
-3. 使用 `cqulisting` 排版普通代码清单，跨页时使用 `cqulonglisting`。正文和双语题注均采用 20 pt 基线距。跨页清单的每一页均居中排版双语题名，题名下方和本页最后一行代码下方各有一条等宽的 0.5 pt 横线。核对续页题名含“续代码清单 / Continued Listing”，行号连续。
+3. 使用 `cqulisting` 排版普通代码清单，跨页时使用 `cqulonglisting`。正文和双语题注均用五号及模板统一基线距。跨页清单的每一页均居中排版双语题名，题名下方和本页最后一行代码下方各有一条等宽的 0.5 pt 横线。核对续页题名含“续代码清单 / Continued Listing”，行号连续。
 4. 对跨页表格必须使用续表格式；若自动长表格续表头失效，应拆分为同一表号的“表 x.x”和“续表 x.x”，续表重复表头，且不重复进入表格索引。
 
 
 ### 表题与代码清单标题行距补充规则
 
-1. 普通表格、长表格、代码清单、跨页代码清单的双语标题行距，统一以当前模板中表 3.1 的视觉效果为基准。
+1. 正文普通表格、长表、续表、伪代码及代码清单的中英文题注和正文均用五号（`10.5bp`）。普通表格、长表格、代码清单和跨页代码清单的双语标题行距沿用模板设置。
 2. 代码清单标题不得直接依赖 `listings` 自带 caption 的默认行距，应使用模板封装的 caption/captionof 机制，使“代码清单 x.x 中文标题”和“Listing x.x English Title”两行的字号、行距、居中方式与表格标题一致。
 3. 长表格不得手工拆成两个独立表格。若编译后视觉检查发现跨页，应使用单个 `cqulongtable`，让上一页尽量填满，剩余部分自然跨页，并由模板给续页添加“续表 x.x / Continued Table x.x”和重复表头。
 4. 编译完成后必须渲染 PDF 检查长表格分页：如果只有一两行被挤到下一页，应优先调整长表格的前置间距或允许其自然排满上一页，不要用手工拆表或强制分页制造续表。
@@ -453,3 +230,19 @@ def weighted_elevation_estimation(z, sigma_z_sq):
 2. 长表格 `cqulongtable` 的首页标题应使用与普通表格相同的 `caption` 机制；续页标题应使用 `caption*` 或模板等价机制，不能用额外的 `parbox`、`shortstack`、手写 `\vspace` 去模拟标题，否则容易造成行距不一致。
 3. 表格内容较长时必须保留为单个 `cqulongtable`。允许自然跨页，跨页后续页顶部必须显示“续表 x.x / Continued Table x.x”并重复表头；不得拆成两个独立表格。
 4. 编译生成 PDF 后必须渲染查看跨页效果：若长表格跨页，检查上一页是否尽量排满、续页是否有续表标题和重复表头、续表标题行距是否与表 3.1 视觉一致。必要时只允许在同一个 `cqulongtable` 内插入分页提示触发续表，不得分表。
+
+
+附录按 `README_THESIS_COMPONENTS.md` 中的五类顺序排版，缺项连续递补。学位论文数据集必须用 `\cquReferenceDataset`，固定五号（10.5 bp），长字段换行。所有附录分项正文、清单、链接和表格内容均为五号，普通表保留原网格与对齐，不改三线表。研究生附录沿用正文下边距 25 mm，页码为 Times New Roman 小五，距纸底 15 mm。中英文摘要首段缩进 24 bp，图表索引标题至首条 40 bp，核对所有目录链接及书签与标题同页。
+
+
+## 研究生论文二级标题段前距
+
+研究生论文主体按固定 20 磅行距计算空行。一级标题后空一行，到下方正文或二级标题的文字基线距为 40 bp。二级标题与同页上方普通正文末行的文字基线距为 40 bp（20 bp 常规行距加 20 bp 段前距）。紧跟一级标题时二级标题段前为 0，避免重复空行。页首不补段前空行。二级标题到下行及三级标题常规基线距均为 20 bp。1 bp 对应 Word 1 磅。空一行按固定 20 磅计算，不能用文档网格行距代替。以标题文字为测量点，保留编号基线微调。图表、公式、列表及附录独立核对，不强制套用正文基线差。不得在迁移正文中插空段或手写间距。
+
+## 研究生附录首项间距
+
+研究生论文的“附录”章标题与同页首个实际分项标题首行的文字基线距固定为 40 磅（40 bp）。缺项递补、仅有学位论文数据集时也适用。编译后按中文文字基线核对，不在原稿内容中插空段或手写间距。保留后续分项间距及数据集标题与表格整体分页规则。
+
+## 研究生学位论文目录缩进
+
+研究生论文目录按重庆大学 2023 年格式标准第 3.2.5 节的文字要求排至三级。中文用宋体，西文用 Times New Roman。一级四号加粗，无缩进。二级（含附录 A.、B. 等）五号加粗，左缩进 1 字符（10.5 bp）。三级五号常规，左缩进 2 字符（21 bp）。各级整段左缩进，右缩进及额外首行缩进均为 0，换行与本条编号左缘对齐。两端对齐，段前、段后为 0，固定行距 20 bp。按当页版心左缘实测编号位置和续行起点，核对页码右对齐。不要照搬标准文件样张的缩进，也不要在条目中手工加空格或改正文标题缩进。

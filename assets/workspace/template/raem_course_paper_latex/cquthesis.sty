@@ -10,16 +10,13 @@
 \newlength{\cquunifiedbaselineskip}
 \setlength{\cquunifiedbaselineskip}{20pt}
 \newif\ifcquGraduateLayout
-\newif\ifcquAppendixText
 \ifcqu@graduateformat
   \cquGraduateLayouttrue
   \setlength{\cquunifiedbaselineskip}{20bp}
 \fi
 \renewcommand{\cqubibliographybaselineskip}{\cquunifiedbaselineskip}
-% 显示公式间距统一由模板控制。
-% 这里采用 IEEE/工科 SCI 期刊常见的 display math 排版逻辑：
-% 正文性内容仍采用 12 pt / 20 pt；独立公式不强行套用 20 pt 行距，
-% 而是保留小量上下 display skip；连续多行公式由 align/gather 等环境和 \jot 控制。
+% 正式公式由 cqu-equation-spacing 统一按数学盒留白。
+% 以下仅设置旧稿的原生 AMS 环境，转换时请迁移至 cquequation。
 \newcommand{\cqudisplaymathspacing}{%
   % 固定（非弹性）display skip，避免 flushbottom/分页时橡皮间距被拉伸，
   % 导致不同位置的公式到上文视觉距离不一致。
@@ -34,9 +31,8 @@
   \cqudisplaymathspacing%
 }
 
-% 针对个别含高分式、视觉上方留白偏大的显示公式，提供模板化微调命令。
-% 仅在确有视觉不一致时使用，不建议在正文中直接手写 \vspace。
-\newcommand{\cqudisplaypullup}{\vspace{-6pt}}
+% 兼容旧稿，关闭手工压缩。
+\newcommand{\cqudisplaypullup}{\relax}
 % IEEE/工科期刊式公式水平位置：显示公式在正文版心内居中，公式编号位于右侧。
 % 这与 IEEEtran 等工科期刊模板的常见显示公式版式一致；若文档类或宏包
 % 间接启用了 fleqn/leqno，这里在模板层统一取消左缩进公式和左侧编号。
@@ -47,11 +43,27 @@
   \@mathmargin\@centering%
 }
 \makeatother
+% 单个等式续行时，运算符使用和首行等号一样的列内间距。
+% equation + aligned[b] 整块居中，编号与末行同高。
+\newcommand{\cqucontinueoperator}[1]{\mathrel{#1}}
+% 左对齐的方程组中，用当前成员等式左侧的宽度定位续行运算符。
+\newcommand{\cqusystemcontinuation}[2]{\hphantom{#1}\cqucontinueoperator{#2}}
+% 用于 equation 内的左括号方程组。居中的数学轴供外层 equation 对齐编号。
+\newcommand{\cqumathsystem}[1]{%
+  \left\{\begin{aligned}[c]#1\end{aligned}\right.}
 \newcommand{\cqunormallinespacing}{%
   \fontsize{\ifcquGraduateLayout12bp\else12pt\fi}{\cquunifiedbaselineskip}\selectfont
   \cqudisplaymathspacing}
+\newcommand{\cqufivefontsize}{\fontsize{10.5bp}{\cquunifiedbaselineskip}\selectfont}
 \newcommand{\cqucaptionfont}{%
   \fontsize{\ifcquGraduateLayout10.5bp\else10.5pt\fi}{\cquunifiedbaselineskip}\selectfont\rmfamily\songti}
+\newcommand{\cqufigurecaptionfont}{%
+  \cqucaptionfont\lineskiplimit=-\maxdimen\relax}
+% 上一题注的最后一行以标准支架结束，接续时从该行基线计距。
+\newcommand{\cqufigurecaptionboundary}{%
+  \par
+  \baselineskip=\cquunifiedbaselineskip\relax
+  \prevdepth=.3\cquunifiedbaselineskip\relax}
 \newcommand{\cqufrontmatterlistfont}{\setstretch{1.0}\fontsize{10.5pt}{\cquunifiedbaselineskip}\selectfont\cqudisplaymathspacing}
 
 
@@ -97,8 +109,7 @@
 %   2. 使用 tabularx 的 Y 列实现多列等宽、单元格内容居中；
 %   3. 表格中西文字体优先 Times New Roman，缺失时回退到
 %      TeX Gyre Termes X，再缺失时回退到 TeX Gyre Termes；
-%   4. 研究生表格正文继承所在章节字号，行支架固定为 20 磅；
-%      历史课程论文保留原表格字号和行距；
+%   4. 表题和表内文字统一为五号，单行数据行使用模板的统一基线距；
 %   5. 通过 \cqubicaption{中文标题}{英文标题} 生成中英文双语表题。
 %
 % 注意：普通数值、单位和乘号建议使用文本模式，例如 2 m × 2 m、0.500 m。
@@ -116,25 +127,16 @@
 \newcommand{\cqutablefont}{%
     % 隔离正文或其他环境中的 setspace 倍率，确保表格实际基线距为 20 pt。
     \setstretch{1.0}%
-    \ifcquGraduateLayout
-      \normalsize\cqutablelatinfont
-    \else
-      \cqutablelatinfont\fontsize{10pt}{20pt}\selectfont
-    \fi
+    \songti\cqutablelatinfont\cqufivefontsize
 }
+\newcommand{\cqutablecaptionfont}{\cqufivefontsize\rmfamily\songti}
 
 \newcommand{\cqutablesetup}{%
     \cqutablefont
-    % At the appendix text size, a 12.6 bp row strut needs scaling to 20 bp.
-    \ifcquAppendixText
-      \renewcommand{\arraystretch}{1.5873015873}%
-    \else
-      \ifcquGraduateLayout
-        \renewcommand{\arraystretch}{1}%
-      \else
-        \renewcommand{\arraystretch}{1.5873015873}%
-      \fi
-    \fi
+    % 表格环境可能重置字体支架，按实际生成行支架时的尺寸缩放。
+    \renewcommand{\arraystretch}{\fpeval{%
+      \the\cquunifiedbaselineskip/%
+      \the\dimexpr\ht\strutbox+\dp\strutbox+\extrarowheight\relax}}%
 }
 
 \newcommand{\cqubicaption}[2]{%
@@ -258,7 +260,7 @@
 
 
 %=========================================================
-% 多子图排版模板化封装
+% 历史多子图接口，供已有工程兼容。新稿使用 cqupairedfigure。
 %=========================================================
 % 使用目标：
 %   1. 偶数个子图时，两两一排，左右各占半页并在各自区域内居中；
@@ -277,6 +279,8 @@
 \NewDocumentEnvironment{cqusubfigurefigure}{O{htbp}}{%
     \begin{figure}[#1]
     \centering
+    \let\cquOriginalFigureBicaption\bicaption
+    \def\bicaption{\cqufigurecaptionboundary\cquOriginalFigureBicaption}%
 }{%
     \end{figure}
 }
@@ -328,7 +332,7 @@
 \SetKw{KwTo}{至}
 \SetKw{KwRet}{返回}
 \SetKwProg{Fn}{函数}{：}{}
-\newcommand{\cqualgorithmcaptionfont}{\fontsize{10.5pt}{\cquunifiedbaselineskip}\selectfont\heiti}
+\newcommand{\cqualgorithmcaptionfont}{\cqufivefontsize\heiti}
 \SetAlCapFnt{\cqualgorithmcaptionfont}
 \SetAlCapNameFnt{\cqualgorithmcaptionfont}
 % ruled/algoruled 模式中，题注与其下方内容上框线的距离不受
@@ -339,7 +343,10 @@
 \SetNlSty{textbf}{}{}
 \SetInd{0.45em}{0.9em}
 \DontPrintSemicolon
-\newcommand{\cqualgfont}{\fontsize{10.5pt}{\cquunifiedbaselineskip}\selectfont}
+\newcommand{\cqualgfont}{\cqufivefontsize}
+% 伪代码正文改为五号后，保留原有的行号缩放基准。
+\newcommand{\cqualgorithmlinenumberstyle}[1]{%
+  \textbf{\fontsize{10.5pt}{\cquunifiedbaselineskip}\selectfont#1}}
 
 % 统一伪代码环境。
 % 参数说明：
@@ -360,6 +367,7 @@
     \begin{algorithm}[#1]
     \cquAlgorithmFonts
     \cqualgfont
+    \SetNlSty{cqualgorithmlinenumberstyle}{}{}%
     \caption{#3}\label{#2}
     \KwIn{#4}
     \KwOut{#5}
@@ -415,18 +423,28 @@
 
 % 覆盖类文件中的题注字体定义，确保图题、表题、子图题注、代码清单题注等双语题注的行距为 20 pt。
 \DeclareCaptionLabelFormat{cqu}{{\cqucaptionfont #1~#2}}
+\DeclareCaptionLabelFormat{cqutable}{{\cqutablecaptionfont #1~#2}}
 \DeclareCaptionLabelSeparator{cqu}{\hspace{0.5\ccwd}}
 \DeclareCaptionFont{cqu}{\cqucaptionfont}
+\DeclareCaptionFont{cqufigure}{\cqufigurecaptionfont}
+\DeclareCaptionFont{cqutable}{\cqutablecaptionfont}
+\DeclareCaptionBox{cqufiguretop}{\parbox[t]{#1}{#2}}
+\DeclareBiCaptionSeparator{cqufigure}{\cqufigurecaptionboundary}
 \captionsetup{labelformat=cqu,labelsep=cqu,font=cqu,justification=centerlast,singlelinecheck=true}
 % 图题、表题与对象之间不再叠加 caption 默认距离；实际行高由题注自身 20 pt 基线距控制。
-\captionsetup[figure]{position=bottom,aboveskip=0bp,belowskip=0bp}
-\captionsetup[table]{position=top,aboveskip=0bp,belowskip=0bp}
-\captionsetup[longtable]{position=top,aboveskip=0bp,belowskip=0bp}
+\captionsetup[figure]{font=cqufigure,parbox=cqufiguretop,bi-separator=cqufigure,position=bottom,aboveskip=0bp,belowskip=0bp}
+\captionsetup[table]{font=cqutable,labelformat=cqutable,position=top,aboveskip=0bp,belowskip=0bp}
+\captionsetup[longtable]{font=cqutable,labelformat=cqutable,position=top,aboveskip=0bp,belowskip=0bp}
 % 子图题注同样采用五号字、20 pt 基线距；图片与 (a)(b) 标题之间不额外叠加默认 skip。
-\captionsetup[subfigure]{font=cqu,labelformat=simple,labelsep=space,justification=centering,singlelinecheck=true,skip=0bp,belowskip=0bp}
-\captionsetup[subtable]{font=cqu,labelformat=simple,labelsep=space,justification=centering,singlelinecheck=true,skip=0bp,belowskip=0bp}
+\captionsetup[subfigure]{list=false,font=cqufigure,parbox=parbox,labelformat=simple,labelsep=space,justification=centering,singlelinecheck=true,skip=0bp,belowskip=0bp}
+\captionsetup[subtable]{font=cqutable,labelformat=simple,labelsep=space,justification=centering,singlelinecheck=true,skip=0bp,belowskip=0bp}
 \renewcommand{\thesubfigure}{(\alph{subfigure})}
 \renewcommand{\thesubtable}{(\alph{subtable})}
+% 中文插图索引只接收第一个参数中的主图题，图号和页码由 caption 生成。
+\NewDocumentCommand{\cqufigurecaption}{m +m o +m}{%
+  \IfNoValueTF{#3}
+    {\bicaption[{#1}]{#2}{#4}}
+    {\bicaption[{#1}]{#2}[{#3}]{#4}}}
 % 浮动体整体（图片/表格及其各级 caption）与前后正文之间保留模板原有的约 20 bp 空白；
 % 图片内部与各级 caption 之间仍由 caption/subcaption 参数控制，不再叠加额外空白。
 \setlength{\textfloatsep}{20bp plus 2bp minus 2bp}
@@ -439,7 +457,7 @@
 % 手动步进 lstlisting 计数器，并用 tabular 复刻表 3.1 的双行题注。
 % 视觉目标：中文题名、英文题名、代码清单上边线的间距与表 3.1
 % 的“中文表题、英文表题、表格上边线”一致。
-\newcommand{\cqulistingcaptionfont}{\fontsize{10.5pt}{\cquunifiedbaselineskip}\selectfont\rmfamily\songti}
+\newcommand{\cqulistingcaptionfont}{\cqutablecaptionfont}
 \newlength{\cqulistingcaptionruleskip}
 \newlength{\cqulistingrulewidth}
 % listings 的 frame=lines 会吞掉一部分普通垂直空白；14.7 pt 是按最终 PDF
@@ -467,11 +485,8 @@
 \definecolor{cqucodelinenumber}{RGB}{128,128,128}
 \definecolor{cqucodekeyword}{RGB}{0,0,0}
 
-% 参考 Tadashi 源码的比例：正文:代码:行号 = 10pt:9pt:6pt。
-% 本模板正文为小四号（约 12.045pt），按比例换算得到：
-% 代码正文约 10.84pt，行号约 7.23pt。
-% 代码正文基线距统一采用 20pt，以满足全文各处行距一致的要求。
-\newcommand{\cqulistingcodefontsize}{\fontsize{10.84pt}{\cquunifiedbaselineskip}\selectfont}
+% 代码正文使用五号和模板统一基线距，保留原有行号字号。
+\newcommand{\cqulistingcodefontsize}{\cqufivefontsize}
 \newcommand{\cqulistingnumberfontsize}{\fontsize{7.23pt}{\cquunifiedbaselineskip}\selectfont}
 
 \IfFontExistsTF{TeX Gyre Cursor}
@@ -804,11 +819,7 @@
 %
 % 【手动微调 section/subsection 数字编号基线】
 % 下面两个长度专门用于手动调节“1.1”“1.1.1”等数字编号的上下位置。
-% 默认 0ex 表示回滚到上一版效果，不做额外上下移动。
-% 使用方法：
-%   数字编号想下移：把 0ex 改成负值，例如 -0.03ex、-0.05ex、-0.08ex；
-%   数字编号想上移：把 0ex 改成正值，例如  0.03ex、 0.05ex。
-% 建议每次只改 0.02ex--0.03ex，然后重新编译查看效果。
+% 保留二、三级标题编号的原有字形位置；行距按标题文字的基线计算。
 \newcommand{\cquSectionNumberBaselineAdjust}{-0.5pt}
 \newcommand{\cquSubsectionNumberBaselineAdjust}{-0.5pt}
 % 标题跨行悬挂对齐：当章/节/小节标题因过长自动换行时，
@@ -1108,6 +1119,9 @@
 % a \myfile and \myfolder command with the icon fixed.
 \newcommand{\myfolder}[2]{\myicon{#1}\ {#2}}
 \RequirePackage{cqu-structure}
+\RequirePackage{cqu-figure-layout}
+\RequirePackage{cqu-math-fonts}
+\RequirePackage{cqu-equation-spacing}
 
 %=========================================================
 % 摘要页“课程论文/毕业论文”模板判断
@@ -1159,7 +1173,11 @@
       \begingroup
         \setlength{\parindent}{2em}%
         \setlength{\emergencystretch}{1em}%
-        \indent\cqu@eabstract\par
+        \ifcqu@graduateformat
+          \setlength{\parindent}{24bp}\indent\expandafter\ignorespaces\cqu@eabstract\par
+        \else
+          \indent\cqu@eabstract\par
+        \fi
       \endgroup
       \vskip\ifcqu@graduateformat20bp\else12bp\fi\relax
       \cqu@put@kw{{\bfseries\cqu@ekw@title\cqu@title@separatorEN}}{\cqu@ekeywords}%
@@ -1197,8 +1215,11 @@
     \chapter[\cqu@cabstract@tocname]{\cqu@cabstract@name}%
     \pagestyle{style@normal}%
     \begingroup
-      \setlength{\parindent}{2\ccwd}%
-      \indent\cqu@cabstract\par
+      \ifcqu@graduateformat
+        \setlength{\parindent}{24bp}\indent\expandafter\ignorespaces\cqu@cabstract\par
+      \else
+        \setlength{\parindent}{2\ccwd}\indent\cqu@cabstract\par
+      \fi
     \endgroup
     \vskip\ifcqu@graduateformat20bp\else12bp\fi\relax
     \cqu@put@kw{{\heiti\cqu@ckw@title\cqu@title@separatorCN}}{\cqu@ckeywords}%
@@ -1210,6 +1231,10 @@
 \makeatletter
 \ifcqu@graduateformat
   \AtEndPreamble{\setmainfont{Times New Roman}\setsansfont{Times New Roman}}
+  % Graduate body: 20bp baseline + 20bp before a level-two heading.
+  % Use one fixed 20bp blank line, independent of the Word grid. Do not stack with chapter spacing.
+  \newlength{\cquGraduateSectionBeforeSkip}
+  \setlength{\cquGraduateSectionBeforeSkip}{20bp}
   \ctexset{
     chapter = {
       beforeskip = 0bp, afterskip = 20bp,
@@ -1218,18 +1243,42 @@
     },
     section = {
       format = {\rmfamily\heiti\fontsize{15bp}{20bp}\selectfont},
-      nameformat = {}, titleformat = {}, beforeskip = 20bp, afterskip = 0bp
+      nameformat = {}, titleformat = {}, beforeskip = \cquGraduateSectionBeforeSkip, afterskip = 0bp
     },
     subsection = {
       format = {\rmfamily\heiti\fontsize{14bp}{20bp}\selectfont},
       nameformat = {}, titleformat = {}, beforeskip = 0bp, afterskip = 0bp
     }
   }
+  % Current hyperref creates numbered anchors through MakeLinkTarget,
+  % bypassing titlesec's older interception of Hy@raisedlink. Step the
+  % counter now, but place the destination in ttl@select after page breaking.
+  \AtBeginDocument{%
+    \let\cqu@stepheading\ttl@Hy@refstepcounter
+    \def\ttl@Hy@refstepcounter#1{%
+      \ifnum\csname ttll@#1\endcsname>\z@
+        \let\cqu@headingtarget\hyper@refstepcounter
+        \let\hyper@refstepcounter\@gobble
+        \refstepcounter{#1}%
+        \let\hyper@refstepcounter\cqu@headingtarget
+        \def\ttl@Hy@saveanchor{\hyper@refstepcounter{#1}}%
+      \else
+        \cqu@stepheading{#1}%
+      \fi}}
   % A section immediately after the chapter title uses the chapter's own gap.
-  \titlespacing*{\section}{0pt}{\if@nobreak 0pt\else20bp\fi}{0pt}
+  \titlespacing*{\section}{0pt}{\if@nobreak 0pt\else\cquGraduateSectionBeforeSkip\fi}{0pt}
   \titlespacing*{\subsection}{0pt}{0pt}{0pt}
   \setlength{\cftbeforetoctitleskip}{0pt}
   \setlength{\cftaftertoctitleskip}{20bp}
+  % Ignore book's chapter separators locally when reading the lists.
+  % Negative skips would also subtract 10pt from the first title gap.
+  \renewcommand{\removelofgap}{}
+  \renewcommand{\removelotgap}{}
+  \newcommand{\cqu@listspacing}{%
+    \let\cqu@savedaddvspace\addvspace
+    \def\addvspace##1{\ifdim##1=10pt\relax\else\cqu@savedaddvspace{##1}\fi}}
+  \apptocmd{\@cftmakeloftitle}{\cqu@listspacing}{}{\PackageError{cquthesis}{Cannot set figure list spacing}{}}
+  \apptocmd{\@cftmakelottitle}{\cqu@listspacing}{}{\PackageError{cquthesis}{Cannot set table list spacing}{}}
   \setlength{\cftbeforeloftitleskip}{0pt}
   \setlength{\cftafterloftitleskip}{20bp}
   \setlength{\cftbeforelottitleskip}{0pt}
@@ -1245,8 +1294,13 @@
   \renewcommand{\cquTocSectionFont}{%
     \rmfamily\bfseries\cquTocBoldSong\fontsize{10.5bp}{20bp}\selectfont}
   \renewcommand{\cquTocSubsectionFont}{\rmfamily\songti\fontsize{10.5bp}{20bp}\selectfont}
+  % CQU 2023, 3.2.5: whole paragraphs, one size-five character = 10.5bp.
+  % Zero number-box widths above keep wrapped lines at the number's left edge.
+  \setlength{\cftchapindent}{0bp}
   \renewcommand{\cftsecindent}{10.5bp}
   \renewcommand{\cftsubsecindent}{21bp}
+  % Limit the zero right indent to the TOC, retaining the page-number box.
+  \apptocmd{\@cftmaketoctitle}{\cftsetrmarg{0pt}}{}{\PackageError{cquthesis}{Cannot set TOC right indent}{}}
   \setlist[cquenum,1]{label=（\arabic*）,labelwidth=\widthof{（9）}}
   \setlist[enumerate,1]{label=（\arabic*）,labelwidth=\widthof{（9）}}
   \IfFontExistsTF{SimSun}{%

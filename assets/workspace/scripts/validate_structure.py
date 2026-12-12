@@ -4,6 +4,8 @@ import json
 import re
 import sys
 from pathlib import Path
+from thesis_dataset import validate_project
+from appendix_parts import FILES, blind_project, review_files
 
 
 def validate(root):
@@ -19,15 +21,27 @@ def validate(root):
     }
     texts = "\n".join(chapter_texts.values())
 
+    appendix = manifest.get('appendix', {})
+    blind = blind_project(project)
+    validate_project(project)
+    parts = {}
+    for name in (() if blind else FILES):
+        src = project/'contents'/name
+        if src.is_file():
+            parts[name[:-4]] = '\n'.join(l for l in src.read_text(encoding='utf-8').splitlines()
+                                        if not l.lstrip().startswith('%'))
+    app_text = '\n'.join(parts.values())
+    app_count = len(re.findall(r'\\(?:begin\{cquoriginaltable\}|cquReferenceDataset\b)', app_text))
     result = {
         "chapters": {
             "word": manifest["structure"]["chapters"],
             "latex": len(re.findall(r"\\chapter\{", texts)),
         },
         "tables": {
-            "word": manifest["objects"]["tables"],
+            "word": manifest["objects"]["tables"] - len(appendix.get('tables', [])),
             "latex": len(re.findall(r"\\begin\{cqu(?:long)?table", texts)),
         },
+        "appendix_tables": {"word": len(appendix.get('tables', [])), "latex": app_count},
         "figures": {
             "word": manifest["objects"]["figures"],
             "latex": len(re.findall(r"\\includegraphics", texts)),
@@ -40,18 +54,28 @@ def validate(root):
             ),
         },
     }
+    if blind:
+        result["appendix_omitted_for_review"] = list(appendix.get('parts', {}))
+        result["appendix_tables"]["omitted"] = result["appendix_tables"]["word"]
+        result["appendix_tables"]["word"] = 0
+        if review_files(project):
+            raise RuntimeError("双盲工程 contents/ 中仍有附录或致谢文件，请移出后重新校验。")
     result["warnings"] = [
         key
         for key, value in result.items()
         if isinstance(value, dict) and value["word"] != value["latex"]
     ]
 
+    result["appendix_pending"] = [] if blind else [k+'.tex' for k in appendix.get('parts', {})
+                                  if not parts.get(k, '').strip()]
+    if result['appendix_pending']:
+        result['warnings'].append('appendix_pending')
     blank_before_equations = []
     for path, text in chapter_texts.items():
         lines = text.splitlines()
         for index, line in enumerate(lines):
             if (
-                re.match(r"^\s*\\begin\{equation\*?\}", line)
+                re.match(r"^\s*\\begin\{(?:equation|multline)\*?\}", line)
                 and index
                 and not lines[index - 1].strip()
             ):

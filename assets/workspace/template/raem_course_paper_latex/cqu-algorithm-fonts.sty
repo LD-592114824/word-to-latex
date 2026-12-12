@@ -43,10 +43,10 @@
 \cs_new_protected:Npn \cqu_algo_greek_letter:NNN #1#2#3
   {
     \Umathcode `#3 = 7 #1 `#3\scan_stop:
-    \cs_set:Npn #2 { \Umathchar 7 #1 `#3\scan_stop: }
+    \cs_set_protected:Npn #2 { \Umathchar 7 #1 `#3\scan_stop: }
     \cs_if_exist:cT { up\cs_to_str:N #2 }
       {
-        \cs_set:cpn { up\cs_to_str:N #2 }
+        \cs_set_protected:cpn { up\cs_to_str:N #2 }
           { \Umathchar 7 \symcquAlgoRoman `#3\scan_stop: }
       }
   }

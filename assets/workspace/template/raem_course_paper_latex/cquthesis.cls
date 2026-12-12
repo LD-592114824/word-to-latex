@@ -138,6 +138,9 @@ bilinguallist=[off|combined|apart]}{}
 \RequirePackage[numbers,square,comma,super,sort&compress]{natbib}
 \patchcmd{\@chapter}{\addtocontents{lof}{\protect\addvspace{10\p@}}}{}{}{} % lof
 \patchcmd{\@chapter}{\addtocontents{lot}{\protect\addvspace{10\p@}}}{}{}{} % lot
+% Load titlesec first: hyperref then defers section anchors until after
+% the page break chosen for the actual heading (including subsections).
+\ifcqu@graduateformat\RequirePackage{titlesec}\fi
 \RequirePackage[hyperfootnotes=false,]{hyperref}
 \hypersetup{%
 linktoc=all,
@@ -692,7 +695,17 @@ pdfcreator = {CQUThesis--v\version, a LaTeX template.}
 \box\cqu@kw#2\par
 \endgroup}
 \NewDocumentCommand{\cqu@makeauth}{o}{%
-\IfNoValueTF{#1}{\input{contents/declaration-public-draft}}{\cquIncludePrintFrontPDF{#1}}%
+\ifcqu@blindtrail
+  \ClassWarningNoLine{cquthesis}{Declaration omitted for blind review}%
+\else
+  \IfNoValueTF{#1}{%
+    \ifcqu@secret
+      \ClassError{cquthesis}{Public declaration unavailable in secret mode}{Supply the approved declaration PDF.}%
+    \else
+      \input{contents/declaration-public-draft}%
+    \fi
+  }{\cquIncludePrintFrontPDF{#1}}%
+\fi
 }%\cqu@makeauth
 \let\cquauthpage\cqu@makeauth
 \newlist{cqu@denotation}{description}{1}

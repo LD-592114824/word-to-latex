@@ -11,7 +11,8 @@
 - 彼此独立、只要求每一行公式分别居中：使用 `gather`。
 - 连续推导、确实需要等号或关系符纵向对齐：保留 `align`。
 - 单条公式：使用 `equation`。
-- 一个编号内局部换行：使用 `split`、`aligned` 或 `alignedat`。
+- 单条等式续行且只编号一次：使用 `equation + aligned[b]`，整体居中，编号与末行同高。
+- 多个关系共用一个编号：用 `equation` 配 `aligned[c]` 或 `gathered[c]`，编号位于整组右侧中部。
 
 ## 已修改位置
 

@@ -1,6 +1,7 @@
 \NeedsTeXFormat{LaTeX2e}
 \ProvidesPackage{cqu-structure}[2026/12/10 Optional CQU paper sections]
 
+\RequirePackage{tikz}
 \newcommand{\cquIfBlindTF}{%
   \ifcqu@blindtrail
     \expandafter\@firstoftwo
@@ -25,7 +26,9 @@
   \Alph{section}.\arabic{#1}}
 
 \NewDocumentCommand{\cquAppendixSection}{o m}{%
-  \IfNoValueTF{#1}{\cqu@appendixsection{#2}}{\cqu@appendixsection[#1]{#2}}%
+  \IfNoValueTF{#1}
+    {\cqu@appendixsection[\hspace{-2pt}#2]{{\CJKfontspec{SimHei}\zihao{-3}\hspace{-8pt}#2}}}
+    {\cqu@appendixsection[\hspace{-2pt}#1]{{\CJKfontspec{SimHei}\zihao{-3}\hspace{-8pt}#2}}}%
   \setcounter{figure}{0}%
   \setcounter{table}{0}%
   \setcounter{equation}{0}%
@@ -33,7 +36,28 @@
   \setcounter{algocf}{0}}
 
 \newenvironment{cquappendices}{%
-  \chapterstar{附\hspace{2\ccwd}录}%
+  \clearpage
+  % Inherit the thesis geometry and Times New Roman, including page numbers.
+  % The title hierarchy and page style keep their own sizes.
+  \renewcommand{\normalsize}{\fontsize{10.5bp}{20bp}\selectfont}%
+  \setstretch{1}\normalfont\songti\normalsize
+  \renewcommand{\cqulistingnumberfontsize}{\cqufivefontsize}%
+  \setlength{\parskip}{2.00922pt}\setlength{\parindent}{24.09pt}%
+  \setlist[enumerate,1]{label=\arabic*.,align=right,labelindent=0pt,
+    labelwidth=24pt,labelsep=6pt,leftmargin=30pt,itemindent=0pt,
+    listparindent=0pt,nosep,before={}}%
+  % Account for the existing paragraph glue once, before the heading changes fonts.
+  \def\cqu@appendixafter{15bp}%
+  \ifcqu@graduateformat
+    \edef\cqu@appendixafter{\the\dimexpr40bp-\baselineskip-\parskip\relax}%
+  \fi
+  \ctexset{chapter/numbering=false,chapter/beforeskip=-10bp,chapter/afterskip=\cqu@appendixafter,
+    chapter/nameformat=\zihao{3},chapter/titleformat=\zihao{3},
+    section/format={\rmfamily\heiti\raggedright},section/nameformat=\zihao{-3},
+    section/titleformat=\zihao{-3},section/beforeskip=16bp,section/afterskip=0bp}%
+  % The last numbered chapter may still be active after the bibliography.
+  \renewcommand{\chaptermark}[1]{\@mkboth{##1}{}}%
+  \cqu@originchapter[附\hskip\ccwd{}\hskip\ccwd{}录]{{\CJKfontspec{SimHei}\zihao{3}附\hskip\ccwd{}\hskip\ccwd{}录}}%
   \let\cqu@appendixsection\cqu@originsection
   \setcounter{section}{0}%
   \renewcommand{\thesection}{\Alph{section}}%
@@ -51,7 +75,7 @@
   \def\theHlstlisting{\theHsection.\arabic{lstlisting}}%
   \def\theHalgocf{\theHsection.\arabic{algocf}}%
   \ctexset{section/name={,.},section/number=\thesection,
-    section/aftername={\enspace},subsection/number=\thesubsection}%
+    section/aftername={\hskip\ccwd},subsection/number=\thesubsection}%
   \RenewDocumentCommand{\section}{s o m}{%
     \IfBooleanTF{##1}{\cqu@appendixsection*{##3}}{%
       \IfNoValueTF{##2}{\cquAppendixSection{##3}}{\cquAppendixSection[##2]{##3}}}}%
@@ -59,19 +83,155 @@
   \RenewDocumentCommand{\chapter}{s o m}{%
     \let\section\subsection
     \IfNoValueTF{##2}{\cquAppendixSection{##3}}{\cquAppendixSection[##2]{##3}}}%
-  \ifcqu@graduateformat
-    \cquAppendixTexttrue
-    \renewcommand{\cqunormallinespacing}{%
-      \rmfamily\songti\fontsize{10.5bp}{20bp}\selectfont\cqudisplaymathspacing}%
-    \renewcommand{\normalsize}{\cqunormallinespacing}%
-    \normalsize
-    \setlength{\parskip}{0pt}%
-  \fi
-}{\par}
+  \titlespacing*{\section}{0pt}{\if@nobreak 0pt\else16bp\fi}{0pt}
+}{\clearpage}
 
 \newcommand{\cquFinishMainChapters}{%
   \ifcqu@graduateformat\@openrightfalse\fi}
 
 \providecommand{\circled}[1]{%
   \tikz[baseline=(char.base)]{\node[shape=circle,draw,inner sep=1pt] (char) {#1};}}
+% One chapter, letters assigned only when the corresponding section is emitted.
+% Read the body as text first: a blank/comment-only stub must not claim a letter.
+\ExplSyntaxOn
+\seq_new:N \l_cqu_appendix_queue_seq
+\ior_new:N \l_cqu_appendix_reader_ior
+\bool_new:N \l_cqu_appendix_content_bool
+\cs_new_protected:Npn \cqu_queue_appendix:nn #1#2 {
+  \file_if_exist:nT {contents/#1.tex} {
+    \bool_set_false:N \l_cqu_appendix_content_bool
+    \ior_open:Nn \l_cqu_appendix_reader_ior {contents/#1.tex}
+    \ior_str_map_inline:Nn \l_cqu_appendix_reader_ior {
+      \regex_match:nnF { \A\s* ( \Z | \x{25} | \\cquAppendixSection[^\}]*\}(\s*\\label[^\}]*\})?\s*(\Z|\x{25}) | \\label[^\}]*\}\s*(\Z|\x{25}) | \\par\s*\Z ) } {##1}
+        {\bool_set_true:N \l_cqu_appendix_content_bool \ior_map_break:}
+    }
+    \ior_close:N \l_cqu_appendix_reader_ior
+    \bool_if:NT \l_cqu_appendix_content_bool {
+      \seq_put_right:Nn \l_cqu_appendix_queue_seq {\cqu_appendix_body:nn {#1}{#2}}
+    }
+  }
+}
+\cs_new_protected:Npn \cqu_appendix_body:nn #1#2 {
+  \tl_if_empty:nTF {#2} {\input{contents/#1.tex}} {
+    \str_if_eq:nnTF {#1}{dataset}
+      {\cqu@placeDataset{#2}}
+      {
+        \cquAppendixSection{#2}
+        \label{app:#1}
+        % Legacy non-dataset components can contain their own first heading.
+        \cs_set_eq:NN \cqu_saved_heading: \cquAppendixSection
+        \cs_set_eq:NN \cquAppendixSection \cqu_skip_legacy_heading:
+        \input{contents/#1.tex}\par
+        \cs_set_eq:NN \cquAppendixSection \cqu_saved_heading:
+      }
+  }
+}
+\NewDocumentCommand{\cqu_skip_legacy_heading:}{o m}
+  {\cs_set_eq:NN \cquAppendixSection \cqu_saved_heading:}
+\NewDocumentCommand{\cquPrintAppendices}{}{
+  \cquIfBlindTF{}{\cqu_print_appendices:}
+}
+\cs_new_protected:Npn \cqu_print_appendices: {
+  \seq_clear:N \l_cqu_appendix_queue_seq
+  \cqu_queue_appendix:nn {publications}{作者在攻读学位期间的论文目录}
+  \cqu_queue_appendix:nn {achievements}{作者在攻读学位期间取得的科研成果目录}
+  \cqu_queue_appendix:nn {projects}{作者在攻读学位期间参与的科研项目目录}
+  \cqu_queue_appendix:nn {thesis-code}{学位论文相关代码}
+  \cqu_queue_appendix:nn {dataset}{学位论文数据集}
+  \cqu_queue_appendix:nn {appendix}{}
+  \seq_if_empty:NF \l_cqu_appendix_queue_seq {
+    \begin{cquappendices}
+      \seq_map_inline:Nn \l_cqu_appendix_queue_seq {##1}
+    \end{cquappendices}
+  }
+}
+\ExplSyntaxOff
+% Ordinary Word tables in appendices do not enter the booktabs pipeline.
+\newenvironment{cquoriginaltable}{%
+  \par\begingroup\centering\setstretch{1}\normalfont\songti
+  \fontsize{10.5bp}{20bp}\selectfont\setlength{\parskip}{0pt}\setlength{\parindent}{0pt}%
+}{\par\endgroup}
+% The thesis metadata form is the only exception to original appendix tables.
+% Build once. The actual title, its anchor, deferred TOC/label writes and the
+% non-floating form ship on the same page. Break only BEFORE the whole box.
+\newbox\cqu@datasetbox
+\newcommand{\cqu@placeDataset}[1]{%
+  \par
+  \ifnum\value{section}>0\relax
+    \addpenalty{\@secpenalty}\addvspace{\dimexpr16bp+\parskip\relax}%
+  \else
+    \vskip\parskip
+  \fi
+  % The first section normally inherits the chapter's depth for baseline glue.
+  % Carry it into the unsplittable box only if the dataset is the first item.
+  \edef\cqu@chapterdepth{\the\prevdepth}%
+  \setbox\cqu@datasetbox=\vbox{%
+    \ifcqu@graduateformat\ifnum\value{section}=0\relax
+      \prevdepth=\cqu@chapterdepth\relax
+    \fi\fi
+    \hsize=\linewidth\parskip=0pt
+    \titlespacing*{\section}{0pt}{0pt}{0pt}%
+    \cquAppendixSection{#1}\label{app:dataset}%
+    \cqu@loadDataset
+    \kern0pt}%
+  \ifdim\dimexpr\ht\cqu@datasetbox+\dp\cqu@datasetbox\relax>\@colht
+    \PackageError{cqu-structure}{Dataset heading and form exceed one full page}%
+      {Review the field values and line breaks. Do not shrink the form.}%
+  \fi
+  \nointerlineskip\box\cqu@datasetbox
+  \@nobreakfalse\everypar{}%
+}
+\newif\ifcqu@datasetprinted
+\newif\ifcqu@datasetfilled
+\newcommand{\cqu@loadDataset}{%
+  \begingroup
+  \cqu@datasetprintedfalse\cqu@datasetfilledfalse
+  \input{contents/dataset.tex}\par
+  \ifcqu@datasetprinted\else
+    \PackageError{cqu-structure}{Missing required \string\cquReferenceDataset}%
+      {Replace the old Word grid with dataset fields and the reference form.}%
+  \fi
+  \endgroup}
+\newcommand{\cquDatasetField}[2]{%
+  \ifcqu@datasetprinted\PackageError{cqu-structure}{Dataset field after form}{Declare fields before the form.}\fi
+  \ifblank{#2}{}{\cqu@datasetfilledtrue}%
+  \csdef{cqu@data@#1}{#2}}
+\newcommand{\cqu@data}[1]{\ifcsdef{cqu@data@#1}{\csuse{cqu@data@#1}}{}}
+% Measured vertical boundaries of the reference form, in thousandths of its width.
+% The first cell pays for both its borders. Others share the left border.
+\newlength{\cqu@gridwidth}
+\newcommand{\cqu@celltext}[1]{{\let\\\break #1}}
+\newcommand{\cqu@dfirst}[3]{\multicolumn{#1}{|>{\centering\arraybackslash}m{\dimexpr\cqu@gridwidth*#2/1000-2\tabcolsep-2\arrayrulewidth\relax}|}{\cqu@celltext{#3}}}
+\newcommand{\cqu@dcell}[3]{\multicolumn{#1}{>{\centering\arraybackslash}m{\dimexpr\cqu@gridwidth*#2/1000-2\tabcolsep-\arrayrulewidth\relax}|}{\cqu@celltext{#3}}}
+\newcommand{\cquReferenceDataset}{%
+  \ifcqu@datasetprinted\PackageError{cqu-structure}{Duplicate dataset form}{Use one form only.}\fi
+  \ifcqu@datasetfilled\else\PackageError{cqu-structure}{Empty dataset}{Supply verified fields or omit this component.}\fi
+  \cqu@datasetprintedtrue
+  \par\vskip20bp\nointerlineskip
+  \hbox to\linewidth\bgroup\hfil%
+  \centering\setstretch{1.0}\normalfont\songti\cqutablelatinfont
+  \fontsize{10.5bp}{20bp}\selectfont
+  \setlength{\parindent}{0pt}\setlength{\parskip}{0pt}%
+  \setlength{\cqu@gridwidth}{\linewidth}%
+  \setlength{\tabcolsep}{3bp}\setlength{\arrayrulewidth}{.35bp}%
+  \setlength{\extrarowheight}{0pt}\renewcommand{\arraystretch}{1}%
+  \begin{tabular}{*{10}{c}}
+  \hline
+  \cqu@dfirst{4}{528}{\heiti 关键词}&\cqu@dcell{2}{138}{\heiti 密级}&\cqu@dcell{4}{334}{\heiti 中图分类号}\\\hline
+  \cqu@dfirst{4}{528}{\cqu@data{keywords}}&\cqu@dcell{2}{138}{\cqu@data{security}}&\cqu@dcell{4}{334}{\cqu@data{classification}}\\\hline
+  \cqu@dfirst{3}{230}{\heiti 学位授予单位名称}&\cqu@dcell{3}{436}{\heiti 学位授予单位代码}&\cqu@dcell{2}{161}{\heiti 学位类别}&\cqu@dcell{2}{173}{\heiti 学位级别}\\\hline
+  \cqu@dfirst{3}{230}{\cqu@data{university}}&\cqu@dcell{3}{436}{\cqu@data{universitycode}}&\cqu@dcell{2}{161}{\cqu@data{category}}&\cqu@dcell{2}{173}{\cqu@data{level}}\\\hline
+  \cqu@dfirst{4}{528}{\heiti 论文题名}&\cqu@dcell{2}{138}{\heiti 并列题名}&\cqu@dcell{4}{334}{\heiti 论文语种}\\\hline
+  \cqu@dfirst{4}{528}{\cqu@data{title}}&\cqu@dcell{2}{138}{\cqu@data{parallel}}&\cqu@dcell{4}{334}{\cqu@data{language}}\\\hline
+  \cqu@dfirst{3}{230}{\heiti 作者姓名}&\cqu@dcell{3}{436}{\cqu@data{author}}&\cqu@dcell{2}{161}{\heiti 学号}&\cqu@dcell{2}{173}{\cqu@data{studentid}}\\\hline
+  \cqu@dfirst{6}{666}{\heiti 培养单位名称}&\cqu@dcell{4}{334}{\heiti 培养单位代码}\\\hline
+  \cqu@dfirst{6}{666}{\cqu@data{institution}}&\cqu@dcell{4}{334}{\cqu@data{institutioncode}}\\\hline
+  \cqu@dfirst{3}{230}{\heiti 学科专业}&\cqu@dcell{3}{436}{\heiti 研究方向}&\cqu@dcell{2}{161}{\heiti 学制}&\cqu@dcell{2}{173}{\heiti 学位授予年}\\\hline
+  \cqu@dfirst{3}{230}{\cqu@data{major}}&\cqu@dcell{3}{436}{\cqu@data{direction}}&\cqu@dcell{2}{161}{\cqu@data{duration}}&\cqu@dcell{2}{173}{\cqu@data{year}}\\\hline
+  \cqu@dfirst{3}{230}{\heiti 论文提交日期}&\cqu@dcell{3}{436}{\cqu@data{submitted}}&\cqu@dcell{2}{161}{\heiti 论文总页数}&\cqu@dcell{2}{173}{\pageref*{LastPage}}\\\hline
+  \cqu@dfirst{3}{230}{\heiti 导师姓名}&\cqu@dcell{3}{436}{\cqu@data{supervisor}}&\cqu@dcell{2}{161}{\heiti 职称}&\cqu@dcell{2}{173}{\cqu@data{rank}}\\\hline
+  \cqu@dfirst{6}{666}{\heiti 答辩委员会主席}&\cqu@dcell{4}{334}{\cqu@data{chair}}\\\hline
+  \cqu@dfirst{10}{1000}{{\heiti 电子版论文提交格式}\break\cqu@data{formats}}\\\hline
+  \end{tabular}%
+  \hfil\egroup}
 \endinput

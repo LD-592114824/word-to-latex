@@ -31,10 +31,10 @@
   \item 自适应网格数量与深度分布：评价四叉树细分是否集中发生在复杂区域；
   \item 核心计算耗时：评价算法是否具备实时应用潜力。
 \end{cquenum}
-\begin{equation}
+\begin{cquequation}
 \mathrm{RMSE}=\sqrt{\frac{1}{N}\sum_{i=1}^{N}(\hat{h}_{i}-h_{i})^{2}}.
 \label{equ:rmse}
-\end{equation}
+\end{cquequation}
 
 \section{复现结果}
 
@@ -67,8 +67,8 @@
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.70\linewidth]{raem_result.png}
-\bicaption[分辨率自适应高程映射复现结果]{分辨率自适应高程映射复现结果}[Reproduction result of resolution-adaptive elevation mapping]{Reproduction result of resolution-adaptive elevation mapping}
+\cqufigureimage{medium}{120mm}{raem_result.png}
+\cqufigurecaption{分辨率自适应高程映射复现结果}{分辨率自适应高程映射复现结果}{Reproduction result of resolution-adaptive elevation mapping}
 \label{fig:raem-result}
 \end{figure}
 

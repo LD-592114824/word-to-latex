@@ -1,73 +1,102 @@
-% Unsigned ordinary form. Positions in PDF points from the top-left of A4
-% follow the reference project's authscan.pdf. Use the current official
-% signed form when submitting the thesis. The reference scan's old final-page
-% assembly note is replaced by the 2023 front-matter order.
+% Editable unsigned facsimile of authscan.pdf. Coordinates in PDF points.
+% The historical binding note is printed verbatim. It does not control page order.
 \cleardoublepage
 \thispagestyle{style@empty}
 \begingroup
 \makeatletter
-\newcommand{\cqu@declarationline}[4]{%
+\newcommand{\cqu@authline}[4]{%
   \put(#1bp,-#2bp){\fontsize{#3bp}{#3bp}\selectfont #4}}
-\newcommand{\cqu@declarationheading}[2]{%
+\newcommand{\cqu@authheading}[2]{%
   \cqu@coverline{315.36bp}{#1bp}{15.92}{%
     \CJKfontspec[FakeBold=2.5]{SimHei}%
-    % Align the glyph baseline of the emboldened title box to the reference.
     \raisebox{1.74bp}{\begin{CJKfilltwosides}{208.7bp}#2\end{CJKfilltwosides}}}}
-\newcommand{\cqu@declarationparagraph}[3]{%
-  \put(91.48bp,-#1bp){\vtop{%
-    \hsize=450bp \parskip=0pt
+\newcommand{\cqu@authrule}[4]{%
+  \put(#1bp,-#2bp){\rule[-#4bp]{#3bp}{#4bp}}}
+\newcommand{\cqu@authfield}[4]{%
+  \setbox\z@=\hbox{\fontsize{12bp}{12bp}\selectfont #4}%
+  \ifdim\wd\z@>#3bp
+    \PackageError{cqu-graduate-cover}{Declaration field exceeds the form width near #2bp}%
+      {Check this entry or supply the official declaration.}%
+  \fi
+  \put(#1bp,-#2bp){\box\z@}}
+\newcommand{\cqu@authstrong}[1]{\CJKfontspec[FakeBold=3]{SimSun}\fontsize{12.045bp}{12bp}\selectfont #1}
+\newcommand{\cqu@authsign}[2]{%
+  \cqu@authline{91.48}{#1}{13.92}{\xeCJKsetup{CJKglue={\hskip.08bp}}#2\kern.08bp{\fontspec{SimSun}:}}%
+  \cqu@authline{357.48}{#1}{13.92}{\xeCJKsetup{CJKglue={\hskip.08bp}}签字日期\kern.08bp{\fontspec{SimSun}:}}}
+\newcommand{\cqu@authunder}[1]{\CJKunderline[thickness=.72bp,depth=1.68bp]{#1}}
+\newcommand{\cqu@authdash}{{\fontspec{SimSun}\char95\relax}}
+\newcommand{\cqu@referenceauthbody}{%
+  \setbox\z@=\vtop{%
+    \hsize=447.92bp\parskip=0pt\parindent=24bp
     \fontsize{12bp}{18bp}\selectfont
-    \noindent\hspace*{#2bp}#3\par}}}
-\newcommand{\cqu@declarationrule}[3]{%
-  \put(#1bp,-#2bp){\rule[-.25bp]{#3bp}{.5bp}}}
-
+    \xeCJKsetup{PunctStyle=plain,CJKecglue={\hskip0pt},CJKglue={\hskip0pt plus .4bp}}%
+    \tolerance=700\emergencystretch=3bp\relax
+    \indent\hbox{本人声明所呈交的\cqu@authdash
+      \ifcqu@master 硕\else 博\fi\cqu@authdash
+      士学位论文\kern-2.1bp《\cqu@authdash}%
+    \cqu@authunder{\cqu@ctitle}\cqu@authdash》\kern-.7bp
+    是我个人在导师指导下进行的研究工作及取得的研究成果。\kern-.7bp
+    尽我所知，\kern-.7bp
+    除了文中特别加以标注和致谢的地方外，\kern-2.1bp
+    论文中不包含其他人已经发表或撰写过的研究成\hbox{果。\kern-6bp}\hskip0pt\kern6bp%
+    与我一同工作的同志对本研究所做的任何贡献均已在论文中作了明确的说明并表示了谢意。\par}%
+  \ifdim\dp\z@>96bp
+    \PackageError{cqu-graduate-cover}{Declaration paragraph overlaps the signature area}%
+      {Review the title or supply the official declaration.}%
+  \fi
+  \put(91.48bp,-121.96bp){\box\z@}}
 \AddToHookNext{shipout/foreground}{%
-  \rmfamily\songti\setstretch{1}\xeCJKsetup{PunctStyle=plain}%
-  \cqu@declarationheading{85.74}{学位论文独创性声明}%
-  \cqu@declarationparagraph{121.96}{24}{%
-    本人声明所呈交的\CJKunderline{\ifcqu@master 硕\else 博\fi}士学位论文%
-    《\CJKunderline{\cqu@ctitle}》是我个人在导师指导下进行的研究工作及取得的研究成果。%
-    尽我所知，除了文中特别加以标注和致谢的地方外，论文中不包含其他人已经发表或撰写过的研究成果。%
-    与我一同工作的同志对本研究所做的任何贡献均已在论文中作了明确的说明并表示了谢意。}%
-  \cqu@declarationline{91.48}{229.96}{13.92}{学位论文作者签名:}%
-  \cqu@declarationline{357.48}{229.96}{13.92}{签字日期:}%
-  \cqu@declarationline{91.48}{265.96}{13.92}{导师签名:}%
-  \cqu@declarationline{357.48}{265.96}{13.92}{签字日期:}%
-
-  \cqu@declarationheading{319.74}{学位论文使用授权书}%
-  \cqu@declarationparagraph{355.96}{30}{%
-    本学位论文作者完全了解重庆大学有关保留、使用学位论文的规定。%
-    学校有权按有关规定向国家有关部门或机构送交论文的复印件和电子版，允许论文被查阅和借阅。%
-    本人授权重庆大学可以将学位论文的全部或部分内容编入有关数据库进行检索，%
-    可以采用影印、缩印或其他复制手段保存、汇编学位论文，%
-    可以以电子、网络及其他数字媒体形式公开出版。}%
-  \cqu@declarationline{91.48}{463.96}{12}{作者签名：}%
-  \cqu@declarationline{313.48}{463.96}{12}{导师签名：}%
-  \cqu@declarationrule{151.48}{465.76}{90}%
-  \cqu@declarationrule{373.48}{465.76}{120}%
-  \cqu@declarationline{391.48}{481.96}{12}{年}%
-  \cqu@declarationline{433.48}{481.96}{12}{月}%
-  \cqu@declarationline{469.48}{481.96}{12}{日}%
-
-  \cqu@declarationline{91.48}{504.76}{12}{研究生学号：}%
-  \cqu@declarationrule{165.84}{508.24}{162}%
-  \cqu@declarationline{91.48}{528.76}{12}{所属学院：}%
-  \cqu@declarationrule{151.48}{530.2}{348}%
-  \cqu@declarationline{91.48}{552.76}{12}{毕业院校：}%
-  \cqu@declarationline{151.48}{552.76}{12}{\bfseries 重庆大学}%
-  \cqu@declarationrule{151.48}{554.56}{132.23}%
-  \cqu@declarationline{283.71}{552.76}{12}{毕业年月：}%
-  \cqu@declarationrule{341.09}{556.34}{162}%
-  \cqu@declarationline{397.71}{552.76}{12}{年}%
-  \cqu@declarationline{427.71}{552.76}{12}{月}%
-  \cqu@declarationline{91.48}{576.76}{12}{作者联系电话：}%
-  \cqu@declarationrule{173.19}{578.74}{332.4}%
-  \cqu@declarationline{91.48}{600.76}{12}{作者\ E\_mail：}%
-  \cqu@declarationrule{160.99}{603.67}{347.05}%
-
-  \cqu@declarationline{91.48}{655.96}{12}{%
-    \textbf{说明：}公开版排版样张。正式归档请将系统签署表单置于英文题名页之后。}%
-}
+  \begingroup\rmfamily\songti\setstretch{1}%
+  \xeCJKsetup{PunctStyle=plain,CJKecglue={\hskip0pt}}%
+  \cqu@authheading{85.74}{学位论文独创性声明}%
+  \cqu@referenceauthbody
+  \cqu@authrule{217.48}{123.64}{12}{.72}%
+  \cqu@authsign{229.96}{学位论文作者签名}%
+  \cqu@authsign{265.96}{导师签名}%
+  \cqu@authheading{319.74}{学位论文使用授权书}%
+  \cqu@authline{121.48}{355.96}{12}{本学位论文作者完全了解重庆大学有关保留、\kern-1.05bp 使用学位论文的规定。\kern-1.05bp 学校有权按}%
+  \cqu@authline{91.48}{373.96}{12}{有关规定向国家有关部门或机构送交论文的复印件和电子版，\kern-2.10bp 允许论文被查阅和借阅。}%
+  \cqu@authline{91.48}{391.96}{12}{\xeCJKsetup{CJKglue={\hskip.1114bp}}本人授权重庆大学可以将学位论文的全部或部分内容编入有关数据库进行检索，可以}%
+  \cqu@authline{91.48}{409.96}{12}{\xeCJKsetup{CJKglue={\hskip.1218bp}}采用影印、缩印或其他复制手段保存、汇编学位论文，可以以电子、网络及其他数字}%
+  \cqu@authline{91.48}{427.96}{12}{媒体形式公开出版。}%
+  \cqu@authline{91.48}{463.96}{12}{作者签名：}%
+  \cqu@authline{151.48}{463.96}{12}{\fontspec{SimSun}\cqu@authblanks{15}}%
+  \cqu@authline{313.48}{463.96}{12}{导师签名：}%
+  \cqu@authline{373.48}{463.96}{12}{\fontspec{SimSun}\cqu@authblanks{20}}%
+  \cqu@authline{391.48}{481.96}{12}{年}%
+  \cqu@authline{433.48}{481.96}{12}{月}%
+  \cqu@authline{469.48}{481.96}{12}{日}%
+  \cqu@authline{91.48}{504.76}{12}{研究生学号：}%
+  \cqu@authfield{163.48}{504.76}{162}{\cqu@studentid}%
+  \cqu@authrule{165.84}{507.865}{162}{.75}%
+  \cqu@authline{91.48}{528.76}{12}{所属学院：}%
+  \cqu@authfield{169.48}{528.76}{330}{\cqu@cdepartment}%
+  \cqu@authrule{151.48}{529.96}{348}{.48}%
+  \cqu@authline{91.48}{552.76}{12}{毕业院校：}%
+  \cqu@authline{151.48}{552.58}{12}{\cqu@authstrong{重庆大学}}%
+  \cqu@authrule{151.48}{554.2}{132.24}{.72}%
+  \cqu@authline{283.71}{552.76}{12}{毕业年月：}%
+  \cqu@authrule{341.09}{555.965}{162}{.75}%
+  \cqu@authfield{367.71}{552.76}{29}{\cqu@authyear}%
+  \cqu@authline{397.71}{552.76}{12}{年}%
+  \cqu@authfield{415.71}{552.76}{12.1}{\cqu@authmonth}%
+  \cqu@authline{427.71}{552.76}{12}{月}%
+  \cqu@authline{91.48}{576.76}{12}{作者联系电话：}%
+  \cqu@authfield{187.48}{576.76}{317}{\cqu@authphone}%
+  \put(173.19bp,-579.14bp){\rotatebox{0.1379}{\rule[-.375bp]{332.4bp}{.75bp}}}%
+  \cqu@authline{91.48}{600.76}{12}{作者}%
+  \cqu@authline{118.48}{600.76}{12}{E\_mail}%
+  \cqu@authline{153.14}{600.76}{12}{：}%
+  \cqu@authfield{177.14}{600.76}{330}{\cqu@authemail}%
+  \put(160.99bp,-604.09bp){\rotatebox{0.1403}{\rule[-.375bp]{347.05bp}{.75bp}}}%
+  \cqu@authline{91.48}{655.78}{12}{\cqu@authstrong{说明：}}%
+  \cqu@authline{127.62}{655.96}{12}{本声明及授权书}%
+  \cqu@authline{211.62}{655.78}{12}{\cqu@authstrong{必须}}%
+  \cqu@authrule{211.72}{657.64}{24}{.72}%
+  \cqu@authline{235.71}{655.96}{12}{装订在提交的纸质学位论文最后一页，及上传\kern3bp{\fontspec{SimSun}MIS}\kern3bp 系统。}%
+  \endgroup}
+\newcommand{\cqu@authblanks}[1]{\@tempcnta=#1\relax
+  \loop\char95\relax\advance\@tempcnta\m@ne\ifnum\@tempcnta>0\repeat}
 \null\clearpage
 \makeatother
 \endgroup

@@ -2,22 +2,45 @@
 
 `word-to-latex` 是一个 Codex 技能，可将 Word 初稿迁移为基于 `cquthesis` 的重庆大学课程论文、本科毕业设计（论文）或硕博学位论文。技能在转换前确认论文类型、学位和提交用途，并根据原稿迁移双语摘要、公式、图表、伪代码、代码清单和参考文献。
 
-## 同一份演示稿的排版前后对照
+## Word 初稿与 LaTeX 成稿对照
 
-《一阶低通滤波的时域响应与参数对比》使用合成信号。左列为 Microsoft Word 渲染的原稿，右列为按重庆大学 2023 年修订标准更新模板后编译的学术硕士演示稿。截图中的页码按 PDF 文件从第一页起算，跨页示例截取相邻两页的分页处。
+《一阶低通滤波的时域响应与参数对比》用合成信号演示学术硕士论文排版。左侧是 Microsoft Word 渲染的初稿，右侧是当前模板用 XeLaTeX 编译的 PDF。两侧均保留整张 A4 页面，点击图片可放大。
+
+[浏览全部页面](docs/comparison/README.md) · Word 共 5 页，LaTeX 共 20 页。下文按内容配对，页次从文件首页算起，包含题名页和前置页。
+
+### 插图与分图
+
+| Word 初稿 · 第 3 页 | LaTeX PDF · 第 14 页 |
+| :---: | :---: |
+| <a href="docs/comparison/word-03.png"><img src="docs/comparison/word-03.png" width="408" alt="Word 初稿，第 3 页整页"></a> | <a href="docs/comparison/latex-14.png"><img src="docs/comparison/latex-14.png" width="408" alt="LaTeX PDF，第 14 页整页"></a> |
+
+两幅分图保持原始比例，等高并排，间隔 6 mm。双语图题在图下，原稿同页的表格排在 PDF 下一页。
 
 ### 公式与伪代码
 
 | Word 初稿 · 第 2 页 | LaTeX PDF · 第 12 页 |
-| --- | --- |
-| <img src="docs/comparison/equations-and-pseudocode-word.png" width="380" alt="Word 初稿中的公式与伪代码"> | <img src="docs/comparison/equations-and-pseudocode-latex.png" width="380" alt="LaTeX PDF 中的公式、伪代码和框外留白"> |
+| :---: | :---: |
+| <a href="docs/comparison/word-02.png"><img src="docs/comparison/word-02.png" width="408" alt="Word 初稿，第 2 页整页"></a> | <a href="docs/comparison/latex-12.png"><img src="docs/comparison/latex-12.png" width="408" alt="LaTeX PDF，第 12 页整页"></a> |
+
+公式按章编号，算法标出输入、输出和步骤。对应的 Python 函数从 PDF 第 13 页开始。
+
+### 更多整页对照
 
 <details>
-<summary>插图与三线表</summary>
+<summary>题名与中文摘要</summary>
 
-| Word 初稿 · 第 3 页 | LaTeX PDF · 第 14–15 页 |
-| --- | --- |
-| <img src="docs/comparison/figures-and-table-word.png" width="380" alt="Word 初稿中的单图、子图和表格"> | <img src="docs/comparison/figures-and-table-latex.png" width="380" alt="LaTeX PDF 中的双语图题、子图和三线表"> |
+| Word 初稿 · 第 1 页 | LaTeX PDF · 第 4 页 |
+| :---: | :---: |
+| <a href="docs/comparison/word-01.png"><img src="docs/comparison/word-01.png" width="408" alt="Word 初稿，第 1 页整页"></a> | <a href="docs/comparison/latex-04.png"><img src="docs/comparison/latex-04.png" width="408" alt="LaTeX PDF，第 4 页整页"></a> |
+
+</details>
+
+<details>
+<summary>英文摘要</summary>
+
+| Word 初稿 · 第 1 页 | LaTeX PDF · 第 5 页 |
+| :---: | :---: |
+| <a href="docs/comparison/word-01.png"><img src="docs/comparison/word-01.png" width="408" alt="Word 初稿，第 1 页整页"></a> | <a href="docs/comparison/latex-05.png"><img src="docs/comparison/latex-05.png" width="408" alt="LaTeX PDF，第 5 页整页"></a> |
 
 </details>
 
@@ -25,34 +48,48 @@
 <summary>Python 代码清单</summary>
 
 | Word 初稿 · 第 2 页 | LaTeX PDF · 第 13 页 |
-| --- | --- |
-| <img src="docs/comparison/python-listing-word.png" width="380" alt="Word 初稿中的 Python 递推函数"> | <img src="docs/comparison/python-listing-latex.png" width="380" alt="LaTeX PDF 中带双语题名、行号和上下横线的递推函数"> |
+| :---: | :---: |
+| <a href="docs/comparison/word-02.png"><img src="docs/comparison/word-02.png" width="408" alt="Word 初稿，第 2 页整页"></a> | <a href="docs/comparison/latex-13.png"><img src="docs/comparison/latex-13.png" width="408" alt="LaTeX PDF，第 13 页整页"></a> |
 
 </details>
 
 <details>
-<summary>附录中的跨页续表与跨页代码</summary>
+<summary>三线表与双语表题</summary>
 
-| Word 初稿 · 第 4–5 页 | LaTeX PDF · 第 18–19 页 |
-| --- | --- |
-| <img src="docs/comparison/continued-table-word.png" width="380" alt="Word 初稿中参数扫描表的分页处"> | <img src="docs/comparison/continued-table-latex.png" width="380" alt="LaTeX PDF 中带中英文续表题名与重复表头的跨页表"> |
-
-| Word 初稿 · 第 5 页 | LaTeX PDF · 第 19–20 页 |
-| --- | --- |
-| <img src="docs/comparison/continued-listing-word.png" width="380" alt="Word 初稿中参数扫描脚本的末尾"> | <img src="docs/comparison/continued-listing-latex.png" width="380" alt="LaTeX PDF 中代码清单的上下横线、续页题名和连续行号"> |
+| Word 初稿 · 第 3 页 | LaTeX PDF · 第 15 页 |
+| :---: | :---: |
+| <a href="docs/comparison/word-03.png"><img src="docs/comparison/word-03.png" width="408" alt="Word 初稿，第 3 页整页"></a> | <a href="docs/comparison/latex-15.png"><img src="docs/comparison/latex-15.png" width="408" alt="LaTeX PDF，第 15 页整页"></a> |
 
 </details>
 
 <details>
-<summary>公开版声明样张与附录目录</summary>
+<summary>附录 A · 参数扫描表首页</summary>
 
-声明样张按参考工程的 `authscan.pdf` 重建，签名和个人信息栏留空。正式归档使用学校系统发布并已签署的对应表单。目录中只有一个“附录”章，章下各节显示为 A.、B. 等。
-
-| LaTeX 声明样张 · 第 3 页 | LaTeX 目录 · 第 6 页 |
-| --- | --- |
-| <img src="docs/comparison/declaration-latex.png" width="380" alt="重建的学位论文独创性声明和使用授权书样张"> | <img src="docs/comparison/appendix-toc-latex.png" width="380" alt="目录中的单个附录章和带句点的 A、B 两节"> |
+| Word 初稿 · 第 4 页 | LaTeX PDF · 第 18 页 |
+| :---: | :---: |
+| <a href="docs/comparison/word-04.png"><img src="docs/comparison/word-04.png" width="408" alt="Word 初稿，第 4 页整页"></a> | <a href="docs/comparison/latex-18.png"><img src="docs/comparison/latex-18.png" width="408" alt="LaTeX PDF，第 18 页整页"></a> |
 
 </details>
+
+<details>
+<summary>附录 A、B · 续表与代码清单首页</summary>
+
+| Word 初稿 · 第 5 页 | LaTeX PDF · 第 19 页 |
+| :---: | :---: |
+| <a href="docs/comparison/word-05.png"><img src="docs/comparison/word-05.png" width="408" alt="Word 初稿，第 5 页整页"></a> | <a href="docs/comparison/latex-19.png"><img src="docs/comparison/latex-19.png" width="408" alt="LaTeX PDF，第 19 页整页"></a> |
+
+</details>
+
+<details>
+<summary>附录 B · 跨页代码与连续行号</summary>
+
+| Word 初稿 · 第 5 页 | LaTeX PDF · 第 20 页 |
+| :---: | :---: |
+| <a href="docs/comparison/word-05.png"><img src="docs/comparison/word-05.png" width="408" alt="Word 初稿，第 5 页整页"></a> | <a href="docs/comparison/latex-20.png"><img src="docs/comparison/latex-20.png" width="408" alt="LaTeX PDF，第 20 页整页"></a> |
+
+</details>
+
+[查看中英文题名页、声明样张、目录和图表索引](docs/comparison/README.md#front)。演示稿的个人信息和签名留空，正式归档须使用学校外封面及系统签署件。
 
 ## 在 Codex 中安装
 

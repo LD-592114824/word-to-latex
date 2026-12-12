@@ -8,8 +8,10 @@ import zipfile
 from pathlib import Path
 
 from docx import Document
-from docx.oxml.ns import qn
+from appendix_parts import scan_appendix, bodies
 
+from figure_index import main_figure_title
+from word_figure_preflight import FIGURE, scan_word_figures
 from paper_profile import PaperProfile, REVIEW_OMISSIONS, make_project, read_profile, template_path
 
 ESC = str.maketrans({
@@ -17,7 +19,6 @@ ESC = str.maketrans({
     "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}",
     "\\": r"\textbackslash{}",
 })
-FIGURE_MARKER = chr(0x56FE)
 TABLE_MARKER = chr(0x8868)
 OLE_TAG = "{urn:schemas-microsoft-com:office:office}OLEObject"
 
@@ -25,57 +26,57 @@ OLE_TAG = "{urn:schemas-microsoft-com:office:office}OLEObject"
 # OMML.  They have no text representation through python-docx, so each source
 # object has been transcribed from the Word rendering into editable LaTeX.
 DISPLAY_EQUATIONS = {
-    88: r"""\begin{equation}\label{eq:coordinate-transform}
-\begin{gathered}
+    88: r"""\begin{cquequation}\label{eq:coordinate-transform}
+\cqumathgathered{
 \bar{\mathbf{P}}_i^S = \begin{bmatrix}P_{i,x}^S \\ P_{i,y}^S \\ P_{i,z}^S \\ 1\end{bmatrix},\\
 \bar{\mathbf{P}}_i^M = \mathbf{T}_{MS}\bar{\mathbf{P}}_i^S
 = \begin{bmatrix}\mathbf{R}_{MS} & \mathbf{t}_{MS}\\ \mathbf{0}_{1\times3} & 1\end{bmatrix}
 \begin{bmatrix}P_{i,x}^S \\ P_{i,y}^S \\ P_{i,z}^S \\ 1\end{bmatrix}.
-\end{gathered}
-\end{equation}""",
-    90: r"""\begin{equation}\label{eq:homogeneous-transform}
+}
+\end{cquequation}""",
+    90: r"""\begin{cquequation}\label{eq:homogeneous-transform}
 \mathbf{T}_{MS}=\begin{bmatrix}\mathbf{R}_{MS} & \mathbf{t}_{MS}\\ \mathbf{0}_{1\times3} & 1\end{bmatrix}\in\mathbb{R}^{4\times4}
-\end{equation}""",
-    97: r"""\begin{equation}\label{eq:ransac-ground}
-\begin{gathered}
+\end{cquequation}""",
+    97: r"""\begin{cquequation}\label{eq:ransac-ground}
+\cqumathgathered{
 \mathbf{n} = (A\mathord{,}B\mathord{,}C)=(\mathbf{p}_2-\mathbf{p}_1)\times(\mathbf{p}_3-\mathbf{p}_1)\\
 Ax+By+Cz+D=0,\qquad D=-(Ax_1+By_1+Cz_1)\\
 d_i=\frac{\lvert Ax_i+By_i+Cz_i+D\rvert}{\sqrt{A^2+B^2+C^2}}\\
 \mathbf{p}_i\in G\Longleftrightarrow d_i<\tau_{\mathrm{ground}}
-\end{gathered}
-\end{equation}""",
-    102: r"""\begin{equation}\label{eq:elevation-noise}
-\begin{gathered}
+}
+\end{cquequation}""",
+    102: r"""\begin{cquequation}\label{eq:elevation-noise}
+\cqumathgathered{
 d_j^{\mathrm{meas}}=\sqrt{p_{j,x}^2+p_{j,y}^2+p_{j,z}^2},\\
 \theta_j=\arctan\!\left(\frac{\sqrt{p_{j,x}^2+p_{j,y}^2}}{p_{j,z}}\right),\\
 \sigma_{j,z}=\sqrt{(\sin\theta_j\,\sigma_d)^2+(d_j^{\mathrm{meas}}\cos\theta_j\,\sigma_a)^2}.
-\end{gathered}
-\end{equation}""",
-    107: r"""\begin{equation}\label{eq:weighted-elevation}
+}
+\end{cquequation}""",
+    107: r"""\begin{cquequation}\label{eq:weighted-elevation}
 \mu=\frac{\sum_{j=1}^{k}\dfrac{p_{j,z}}{\sigma_{j,z}^{2}}}{\sum_{j=1}^{k}\dfrac{1}{\sigma_{j,z}^{2}}}
-\end{equation}""",
-    109: r"""\begin{equation}\label{eq:elevation-variance}
+\end{cquequation}""",
+    109: r"""\begin{cquequation}\label{eq:elevation-variance}
 \hat{\sigma}^{2}=\frac{1}{k}\sum_{j=1}^{k}(p_{j,z}-\mu)^2
-\end{equation}""",
-    123: r"""\begin{equation}\label{eq:vehicle-kinematics}
-\begin{gathered}
+\end{cquequation}""",
+    123: r"""\begin{cquequation}\label{eq:vehicle-kinematics}
+\cqumathgathered{
 \dot{x}=v\cos\gamma,\\
 \dot{y}=v\sin\gamma,\\
 \dot{\gamma}=v\tan\delta_f/l_{wb}.
-\end{gathered}
-\end{equation}""",
-    125: r"""\begin{equation}\label{eq:wheel-elevation}
+}
+\end{cquequation}""",
+    125: r"""\begin{cquequation}\label{eq:wheel-elevation}
 h_e=\frac{\sum_i\omega_i h_i}{\sum_i\omega_i},\qquad \omega_i=e^{-\alpha d_i}
-\end{equation}""",
-    152: r"""\begin{equation}\label{eq:rmse}
+\end{cquequation}""",
+    152: r"""\begin{cquequation}\label{eq:rmse}
 \mathrm{RMSE}=\sqrt{\frac{1}{N}\sum_{i=1}^{N}(\hat{h}_i-h_i)^2}
-\end{equation}""",
-    178: r"""\begin{equation}\label{eq:road-preview-input}
+\end{cquequation}""",
+    178: r"""\begin{cquequation}\label{eq:road-preview-input}
 z_r(t)=h(s_0+vt)
-\end{equation}""",
-    183: r"""\begin{equation}\label{eq:bouc-wen-force}
+\end{cquequation}""",
+    183: r"""\begin{cquequation}\label{eq:bouc-wen-force}
 F=c\dot{x}+k(x-x_0)+\alpha z
-\end{equation}""",
+\end{cquequation}""",
 }
 TEXT_WITH_MATH = {
     91: r"\(\mathbf{P}_i^S=[P_{i,x}^S,P_{i,y}^S,P_{i,z}^S]^T\) 是第 \(i\) 个 LiDAR 点在传感器坐标系 \(S\) 下的三维坐标；\(\bar{\mathbf{P}}_i^S\) 对应其齐次坐标形式；\(\bar{\mathbf{P}}_i^M\) 是该点转换到地图坐标系 \(M\) 后的齐次坐标；\(\mathbf{R}_{MS}\in\mathbb{R}^{3\times3}\) 是从传感器坐标系 \(S\) 到地图坐标系 \(M\) 的旋转矩阵；\(\mathbf{t}_{MS}\in\mathbb{R}^{3\times1}\) 是从传感器坐标系 \(S\) 到地图坐标系 \(M\) 的平移向量；\(\mathbf{T}_{MS}\) 是旋转和平移组合成的齐次变换矩阵。",
@@ -111,17 +112,6 @@ def caption_text(caption: str) -> str:
     """Remove Word numbering and terminal sentence punctuation from a caption."""
     cleaned = re.sub(r"^.{0,8}?\d+(?:\.\d+)+[.．、:：]?\s*", "", caption).strip()
     return cleaned.rstrip("。．.")
-
-
-def drawing_assets(doc: Document) -> list[str]:
-    assets: list[str] = []
-    for paragraph in doc.paragraphs:
-        for blip in paragraph._p.xpath(".//a:blip"):
-            relationship_id = blip.get(qn("r:embed"))
-            related = doc.part.related_parts.get(relationship_id)
-            if related is not None:
-                assets.append("word_" + Path(str(related.partname)).name)
-    return assets
 
 
 def ole_formula_paragraphs(doc: Document) -> dict[int, int]:
@@ -171,13 +161,42 @@ def table_source(table, index: int, caption: str) -> str:
     ) % (tex(caption), index + 1, spec, table_rows)
 
 
-def figure_source(index: int, caption: str, asset: str) -> str:
-    return (
-        r"\begin{figure}[htbp]" "\n" r"\centering" "\n"
-        r"\includegraphics[width=.78\linewidth]{%s}" "\n"
-        r"\bicaption{%s}{Migrated Word Figure}" "\n"
-        r"\label{fig:auto-%d}" "\n" r"\end{figure}"
-    ) % (asset, tex(caption_text(caption)), index + 1)
+def figure_source(index: int, figure: dict) -> str:
+    segment = figure["segments"][0]
+    layout = figure["layout"]
+    source_caption = segment["caption"]
+    start = FIGURE.match(source_caption).end()
+    full_title = source_caption[start:].strip(" ：:、．.。")
+    images = ["word_" + Path(record["part"]).name for record in segment["assets"]]
+    if layout["kind"] == "pair":
+        out = [
+            r"\begin{cqupairedfigure}[htbp]"
+            f"{{{layout['left_mm']:.6f}mm}}{{{layout['right_mm']:.6f}mm}}"
+        ]
+        for row, height in enumerate(layout["heights_mm"]):
+            pair = []
+            for offset in range(2):
+                n = 2 * row + offset
+                letter = chr(ord("a") + n)
+                title = segment["titles"].get(letter)
+                if not title:
+                    title = f"分图 {n + 1}"
+                pair.extend((images[n], f"({letter}) {tex(title)}"))
+            out.append(
+                r"\cqufigurepairrow" + "".join(f"{{{arg}}}" for arg in (f"{height:.6f}mm", *pair))
+            )
+        end = r"\end{cqupairedfigure}"
+    else:
+        out = [r"\begin{figure}[htbp]",
+               r"\cqufigureimage" + f"{{{layout['kind']}}}{{{layout['width_mm']:.6f}mm}}{{{images[0]}}}"]
+        end = r"\end{figure}"
+    out.extend((
+        r"\cqufigurecaption{%s}{%s}{Migrated Word Figure}" %
+        (tex(main_figure_title(full_title)), tex(full_title)),
+        r"\label{fig:auto-%d}" % (index + 1),
+        end,
+    ))
+    return "\n".join(out)
 
 
 def is_code_line(text: str) -> bool:
@@ -191,26 +210,9 @@ def join_latex_blocks(blocks: list[str]) -> str:
     output = blocks[0].rstrip()
     for block in blocks[1:]:
         block = block.strip()
-        separator = "\n" if re.match(r"^\\begin\{equation\*?\}", block) else "\n\n"
+        separator = "\n" if re.match(r"^\\begin\{(?:cquequation|equation|multline)\*?\}", block) else "\n\n"
         output += separator + block
     return output + "\n"
-
-
-def backmatter_heading(text: str) -> tuple[str, str] | None:
-    """Recognize explicitly titled post-text sections in the manuscript."""
-    if text.endswith(("。", "！", "？")):
-        return None
-    appendix = re.fullmatch(r"附\s*录(?:\s*([A-Z])[\s.．:：、]*(.*)|[\s.．:：、]+(.+))?", text)
-    if appendix:
-        title = (appendix[2] or appendix[3] or "").strip()
-        return "appendix.tex", title or ("补充材料" if appendix[1] else "")
-    if re.fullmatch(r"致\s*谢", text):
-        return "ack.tex", ""
-    if text == "学位论文数据集":
-        return "dataset.tex", text
-    if re.fullmatch(r"(?:作者)?(?:在学期间|(?:在)?攻读学位期间).*(?:成果|论文|科研项目).*", text):
-        return "achievements.tex", text
-    return None
 
 
 def convert(root: Path, reference_layout: bool = False, profile: PaperProfile | None = None):
@@ -237,7 +239,9 @@ def convert(root: Path, reference_layout: bool = False, profile: PaperProfile | 
     profile = profile or read_profile(root / "migration_config.yaml")
     doc = Document(source)
     paragraphs = list(doc.paragraphs)
-    formula_paragraphs = ole_formula_paragraphs(doc)
+    appendix = scan_appendix(doc)
+    appendix_indices = set(appendix['paragraphs'])
+    formula_paragraphs = set(ole_formula_paragraphs(doc)) - appendix_indices
     mapped_formula_paragraphs = set(DISPLAY_EQUATIONS) | set(TEXT_WITH_MATH)
     unmapped_formula_paragraphs = set(formula_paragraphs) - mapped_formula_paragraphs
     if unmapped_formula_paragraphs:
@@ -246,24 +250,41 @@ def convert(root: Path, reference_layout: bool = False, profile: PaperProfile | 
             + ", ".join(map(str, sorted(unmapped_formula_paragraphs)))
         )
     title = next((p.text.strip() for p in paragraphs if p.text.strip()), "Untitled manuscript")
-    figure_captions = [
-        index for index, paragraph in enumerate(paragraphs)
-        if paragraph.text.strip().startswith(FIGURE_MARKER)
-    ]
+    figures = scan_word_figures(source)
+    figure_issues = []
+    for figure in figures["figures"]:
+        problem = figure.get("issue")
+        if not problem and len(figure["segments"]) > 1:
+            problem = "续图需使用完整行保留原有标号"
+        if not problem and any(
+            asset["rotation"] or asset["flipped"] or any(asset["crop"].values())
+            or Path(asset["part"]).suffix.lower() not in (".png", ".jpg", ".jpeg", ".pdf")
+            for asset in figure["segments"][0]["assets"]
+        ):
+            problem = "图片含裁切、方向或格式需保留，请用 prepare 路径按原稿处理"
+        if problem:
+            figure_issues.append(f"图 {figure['number']} · {problem}")
+    if figures["unmatched_body_anchors"]:
+        figure_issues.append("有图片尚未匹配图题，请核对原稿位置后使用 prepare 路径迁移")
+    if figure_issues:
+        raise RuntimeError("以下插图需要核对或重构\n" + "\n".join(figure_issues))
+    figure_at_caption = {
+        figure["segments"][0]["paragraph"]: (index, figure)
+        for index, figure in enumerate(figures["figures"])
+    }
     table_captions = [
         index for index, paragraph in enumerate(paragraphs)
-        if paragraph.text.strip().startswith(TABLE_MARKER)
+        if index not in appendix_indices and paragraph.text.strip().startswith(TABLE_MARKER)
     ]
-    figure_at_caption = {
-        caption_index: (index, asset)
-        for index, (caption_index, asset) in enumerate(zip(figure_captions, drawing_assets(doc)))
-    }
     table_at_caption = {
         caption_index: index
-        for index, caption_index in enumerate(table_captions[:len(doc.tables)])
+        for caption_index, index in zip(table_captions,
+            (i for i in range(len(doc.tables)) if i not in appendix['tables']))
     }
 
-    blocks: dict[int | str, list[str]] = {}
+    blocks = bodies(appendix, paragraphs, root/"input", profile.blind_review, tex)
+    if profile.blind_review and appendix["parts"]:
+        print("双盲稿按要求省略整个附录。原稿附录部件已在预检中记录。")
     current: int | str | None = None
     in_references = False
     skipped = 0
@@ -288,23 +309,18 @@ def convert(root: Path, reference_layout: bool = False, profile: PaperProfile | 
             current = None
             in_references = True
             continue
-        heading = backmatter_heading(raw)
-        if not heading and current == "appendix.tex":
-            appendix_section = re.fullmatch(r"[A-Z][.．、:：]\s*(\S.*)", raw)
-            if appendix_section and not raw.endswith(("。", "！", "？")):
-                heading = ("appendix.tex", appendix_section[1])
-        if heading:
+        if paragraph_index in appendix_indices:
             flush_code_lines()
-            current, section_title = heading
+            current = None
+            continue
+        if re.fullmatch(r"致\s*谢", raw):
+            flush_code_lines()
+            current = 'ack.tex'
             in_references = False
-            section_blocks = blocks.setdefault(current, [])
-            if section_title:
-                section_blocks.append(r"\cquAppendixSection{" + tex(section_title) + "}")
+            blocks.setdefault(current, [])
             continue
         if in_references:
             continue
-        if current == "appendix.tex" and raw and not blocks[current]:
-            blocks[current].append(r"\cquAppendixSection{补充材料}")
         if paragraph_index in DISPLAY_EQUATIONS:
             flush_code_lines()
             if current is not None:
@@ -328,8 +344,8 @@ def convert(root: Path, reference_layout: bool = False, profile: PaperProfile | 
             continue
         if paragraph_index in figure_at_caption:
             if current is not None:
-                figure_index, asset = figure_at_caption[paragraph_index]
-                blocks[current].append(figure_source(figure_index, raw, asset))
+                figure_index, figure = figure_at_caption[paragraph_index]
+                blocks[current].append(figure_source(figure_index, figure))
             continue
 
         match = re.match(r"^(\d+)(?:\.(\d+))?(?:\.(\d+))?\s+(.+)", raw)
@@ -354,7 +370,8 @@ def convert(root: Path, reference_layout: bool = False, profile: PaperProfile | 
             continue
         destination = project / "contents" / (f"chapter{key}.tex" if isinstance(key, int) else key)
         if lines and not destination.exists():
-            destination.write_text(join_latex_blocks(lines), encoding="utf-8")
+            content = "\n".join(lines)+"\n" if isinstance(key,str) and key != "ack.tex" else join_latex_blocks(lines)
+            destination.write_text(content, encoding="utf-8")
     with zipfile.ZipFile(source) as archive:
         for name in archive.namelist():
             if name.startswith("word/media/"):
@@ -364,7 +381,7 @@ def convert(root: Path, reference_layout: bool = False, profile: PaperProfile | 
         f"# Conversion report\n\nTitle: {title}\n\nFormat: {profile.kind}. "
         f"Degree: {profile.degree or 'not applicable'}.\n\nChapters: {len(chapters)}. "
         f"Skipped front-matter paragraphs: {skipped}.\n"
-        "Review the appendix, achievements, dataset and acknowledgments against the source.\n"
+        "Review publications, achievements, projects, code, dataset and acknowledgments against the source.\n"
         "Review cover-info.tex, both abstracts, and the references against the source.\n",
         encoding="utf-8",
     )

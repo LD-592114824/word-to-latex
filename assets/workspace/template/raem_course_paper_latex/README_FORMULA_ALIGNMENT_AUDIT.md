@@ -11,13 +11,16 @@
 - 相邻且编号不同的公式组使用 `gather` 环境，使每一行公式都按自身宽度在正文版心内居中，公式编号仍位于右侧。
 - 工程中未发现 `\begin{align}` 或 `\begin{align*}` 这类会按 `&` 对齐点牵引整组公式的环境。
 - 单条编号公式仍使用 `equation` 环境。
-- 同一公式编号内部需要分行排版的公式，保留 `equation + aligned`，因为这类情况只有一个编号，不属于“相邻但编号不同的公式”。
+- 共用一个编号的方程组用 `equation + aligned[c]` 或 `equation + gathered[c]`，编号在整个公式组的右侧中部。
+- 单条等式因长度而换行时，用 `equation + aligned[b]`。首行用 `&=`，续行用 `&\cqucontinueoperator{+}` 等写法，使行首运算符和首行等号同列。公式整体居中，编号与最后一行同高。
 
 ## 已确认的公式环境类型
 
 - `gather`：用于相邻但编号不同的连续公式。
 - `equation`：用于单条编号公式。
-- `equation + aligned`：用于同一个编号内部的多行公式，例如速度分布分段表达。
+- `equation + aligned[b]`：用于单条等式续行，整体居中，编号与末行同高。
+- `equation + aligned[c]`：用于共用编号的方程组。左大括号组也可用 `\cqumathsystem`。
+- `equation + cases`：用于分段表达式，编号在整个分段块右侧中部。
 
 ## 后续写作规则
 
@@ -34,11 +37,11 @@
 
 2. 如果确实是连续推导，且需要按等号或关系符纵向对齐，才使用 `align`。
 
-3. 如果只是一个公式编号下的多行表达式，应使用：
+3. 共用一个编号的方程组可用：
 
 ```latex
 \begin{equation}
-\begin{aligned}
+\begin{aligned}[c]
 ...
 \end{aligned}
 \label{equ:xxx}

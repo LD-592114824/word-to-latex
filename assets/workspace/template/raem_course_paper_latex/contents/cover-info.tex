@@ -5,7 +5,13 @@
 % mycdate/myedate 供题名页日期使用。未提供的信息可留空。
 % 学硕填写 emastertrack=arts 或 science。学位名称 edegree 按学校核定英文填写，只写学位名称。
 % 学术学位的一级学科英文名称填 emajor。导师角色需自定义时使用 csupervisorrole/esupervisorrole。
+% coverctitle、coveretitle 可选，仅供控制题名页换行，使用 \\ 分行。原始题名不带换行。
+% 参考英文页不另列研究方向及主席，相关英文元数据保留备用。
+% 普通公开声明按已核实资料填写学号、学院、毕业年月及联系方式。
+% 盲审工程不得写入署名和个人信息。签名及签字日期只由本人填写。
 \cqusetup{
+  coverctitle={}, coveretitle={},
+  cdepartment={}, authyear={}, authmonth={}, authphone={}, authemail={},
   ctitle={中文论文题名待填写},
   etitle={English title to be supplied},
   cauthor={}, eauthor={}, studentid={},

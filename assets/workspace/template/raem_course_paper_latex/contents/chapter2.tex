@@ -7,8 +7,8 @@ RAEM 方法的输入包括车载 LiDAR 点云、车辆里程计/位姿估计、�
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.78\linewidth]{raem_framework.png}
-\bicaption[RAEM 道路预瞄系统总体框架图]{RAEM 道路预瞄系统总体框架图}[Overall framework of the RAEM road surface preview system]{Overall framework of the RAEM road surface preview system}
+\cqufigureimage{medium}{120mm}{raem_framework.png}
+\cqufigurecaption{RAEM 道路预瞄系统总体框架图}{RAEM 道路预瞄系统总体框架图}{Overall framework of the RAEM road surface preview system}
 \label{fig:raem-framework}
 \end{figure}
 
@@ -18,8 +18,8 @@ RAEM 方法的输入包括车载 LiDAR 点云、车辆里程计/位姿估计、�
 
 车辆道路预瞄涉及多个坐标系，包括世界坐标系、车辆车体坐标系、LiDAR 传感器坐标系和局部地图坐标系。实际应用中，LiDAR 安装在车身上，车辆在行驶过程中存在俯仰、侧倾和航向变化，若直接使用传感器坐标系下的点云建立 DEM，会将车辆姿态扰动误认为道路高程变化。因此，需要通过外参标定矩阵和在线位姿估计将点云转换到地图坐标系。
 
-\begin{equation}
-\begin{aligned}
+\begin{cquequation}
+\cqumathaligned[c]{
 &\mathbf{P}_{j}^{S}=
 \begin{bmatrix}
  p_{j,x}^{S}\\p_{j,y}^{S}\\p_{j,z}^{S}\\1
@@ -32,9 +32,9 @@ R_{MS} & \mathbf{t}_{MS}\\
 \begin{bmatrix}
  p_{j,x}^{S}\\p_{j,y}^{S}\\p_{j,z}^{S}\\1
 \end{bmatrix}.
-\end{aligned}
+}
 \label{equ:coordinate-transform}
-\end{equation}
+\end{cquequation}
 其中，$\bar{\mathbf{p}}_{j}^{S}=[p_{j,x}^{S},p_{j,y}^{S},p_{j,z}^{S}]^{T}$ 是第 $j$ 个 LiDAR 点在传感器坐标系 $S$ 下的三维坐标；$\mathbf{P}_{j}^{S}$ 对应的齐次坐标形式；$\mathbf{P}_{j}^{M}$ 是该点转换到地图坐标系 $M$ 后的齐次坐标；$R_{MS}\in\mathbb{R}^{3\times3}$ 是从传感器坐标系 $S$ 到地图坐标系 $M$ 的旋转矩阵；$\mathbf{t}_{MS}\in\mathbb{R}^{3\times1}$ 是从传感器坐标系 $S$ 到地图坐标系 $M$ 的平移向量；$T_{MS}$ 是旋转和平移组合成的齐次变换矩阵。
 
 在复现代码中，完整的车辆姿态补偿和坐标变换未被展开，程序直接在二维区域内生成合成点云，并将全部点作为地面点输入四叉树模块。这说明当前代码更接近于 RAEM 核心映射思想的简化验证，而不是完整实车道路预瞄系统。
@@ -44,27 +44,27 @@ R_{MS} & \mathbf{t}_{MS}\\
 道路 DEM 构建首先需要排除非地面点的干扰。RAEM 原论文中将点云分割作为重要模块，通过局部地面拟合区分道路表面点和障碍物点。传统全局平面拟合在道路存在坡度、起伏或局部冲击时容易出现过分割或欠分割，因此更合理的方式是在局部网格内进行地面假设检验。
 
 复现代码中实现了 RANSAC 地面分割函数，其基本思想是随机选取三个点拟合平面，计算其他点到该平面的距离，若距离小于地面阈值 $\tau_{\mathrm{ground}}$，则判定为地面内点。经过多次迭代后，选择内点数量最多的平面作为地面模型。
-\begin{equation}
-\begin{aligned}
+\begin{cquequation}
+\cqumathaligned[c]{
 &\mathbf{n}=(A,B,C)=(\mathbf{p}_{2}-\mathbf{p}_{1})\times(\mathbf{p}_{3}-\mathbf{p}_{1}),\\
 &Ax+By+Cz+D=0,\quad D=-(Ax_{1}+By_{1}+Cz_{1}),\\
 &d_{i}=\frac{|Ax_{i}+By_{i}+Cz_{i}+D|}{\sqrt{A^{2}+B^{2}+C^{2}}},\quad \mathbf{p}_{i}\in G\Longleftrightarrow d_{i}<\tau_{\mathrm{ground}}.
-\end{aligned}
+}
 \label{equ:ransac-ground}
-\end{equation}
+\end{cquequation}
 需要指出的是，虽然代码中定义了 RANSAC 函数，但主程序为了展示自适应网格效果，直接令 \cqufunc{ground = mock_points}，即跳过了实际地面分割。因此，复现实验未检验算法在障碍物、悬空物体或复杂道路边界条件下的鲁棒性。
 
 \section{基于高程噪声的最大似然估计}
 
 LiDAR 的高程测量误差不仅来自测距误差，还与激光束入射角度有关。对于同一高程点，距离越远、入射角越不利，高程方向的不确定性通常越大。RAEM 通过建立高程噪声模型，为每个点分配不同权重，再使用最大似然估计计算网格高程。
-\begin{equation}
-\begin{aligned}
+\begin{cquequation}
+\cqumathaligned[c]{
 &d_{j}^{\mathrm{meas}}=\sqrt{(p_{j,x}^{S})^{2}+(p_{j,y}^{S})^{2}+(p_{j,z}^{S})^{2}},\\
 &\theta_{j}=\arctan\left(\frac{\sqrt{(p_{j,x}^{S})^{2}+(p_{j,y}^{S})^{2}}}{p_{j,z}^{S}}\right),\\
 &\sigma_{j,z}=\sqrt{(\sin\theta_{j}\,\sigma_{d})^{2}+(d_{j}^{\mathrm{meas}}\cos\theta_{j}\,\sigma_{\theta})^{2}}.
-\end{aligned}
+}
 \label{equ:elevation-noise}
-\end{equation}
+\end{cquequation}
 
 在假设每个点的高程测量服从独立高斯分布的情况下，网格真实高程 $\mu$ 可通过加权最大似然估计得到。复现代码中对应实现为：
 \begin{cqulisting}[language=Python]{基于高程噪声方差的最大似然高程估计}{Maximum likelihood elevation estimation based on elevation noise variance}{lst:mle-elevation-code}
@@ -72,15 +72,15 @@ weights = 1.0 / (sigma_z_sq + 1e-6)
 elevation = np.sum(z * weights) / np.sum(weights)
 \end{cqulisting}
 即高程噪声方差越小的点权重越大，噪声方差越大的点权重越小。
-\begin{equation}
+\begin{cquequation}
 \mu=\frac{\sum_{j=1}^{k}p_{j,z}/\sigma_{j,z}^{2}}{\sum_{j=1}^{k}1/\sigma_{j,z}^{2}}.
 \label{equ:mle-elevation}
-\end{equation}
+\end{cquequation}
 为了判断局部地形复杂度，代码进一步计算网格内高程经验方差：
-\begin{equation}
+\begin{cquequation}
 \hat{\sigma}^{2}=\frac{1}{k}\sum_{j=1}^{k}(p_{j,z}-\mu)^{2}.
 \label{equ:empirical-variance}
-\end{equation}
+\end{cquequation}
 这里的经验方差并非单纯的传感器测量噪声，而更接近局部地形高程起伏程度。若网格内点云来自平坦地面，则高程集中、方差较小；若网格跨越减速带边缘或凸起区域，则高程差异明显、方差较大。因此，该方差可作为自适应细分的判据。
 
 \section{四叉树分辨率自适应优化}
@@ -102,16 +102,16 @@ else:
 \section{轮迹预测与接触区域高程提取}
 
 对智能悬架而言，仅有全局或局部 DEM 仍不足以直接控制阻尼器。悬架控制器真正需要的是左前、右前、左后、右后轮在未来时间窗内将要经过的道路高程序列。因此，RAEM 方法进一步结合车辆运动学模型预测轮迹。
-\begin{equation}
+\begin{cquequation}
 \dot{x}=v\cos\psi,\quad
 \dot{y}=v\sin\psi,\quad
 \dot{\psi}=\frac{v\tan\delta}{l_{w}}.
 \label{equ:vehicle-trajectory}
-\end{equation}
+\end{cquequation}
 根据车辆质心位置、航向角、轴距和轮距，可以计算四个车轮的空间轨迹。考虑到轮胎与路面不是点接触，而是存在一定接触宽度，RAEM 在轮迹中心线附近选取一定宽度范围内的 DEM 单元，并按照其到中心线的横向距离分配权重，最终得到轮迹高程。
-\begin{equation}
+\begin{cquequation}
  h_{t}=\frac{\sum_{i}\omega_{i}h_{i}}{\sum_{i}\omega_{i}},\quad \omega_{i}=e^{-\alpha d_{i}}.
 \label{equ:track-elevation}
-\end{equation}
+\end{cquequation}
 该处理比直接读取中心线单个 DEM 网格更合理，因为轮胎接触斑会对局部高程产生空间平均效应。对于 MR 智能悬架而言，该轮迹高程序列可进一步转化为前馈道路扰动输入，并进入预瞄 MPC 或其他半主动控制器。
 \endinput

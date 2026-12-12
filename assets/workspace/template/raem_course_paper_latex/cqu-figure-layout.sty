@@ -1,0 +1,148 @@
+%=========================================================
+% 插图宽度和半版组合。源图片始终只传一个缩放尺寸。
+% 单个图片对象内已有的多画面或分图标号按单图处理，只用 cqufigureimage 整体等比缩放。
+%=========================================================
+\newlength{\cquFigureGap}
+\setlength{\cquFigureGap}{6mm}
+\newcommand{\cquFigureColumnTolerance}{.10mm}
+\newdimen\cqu@pairlastleft
+\newdimen\cqu@pairlastright
+\newdimen\cqu@inneredge
+\newdimen\cqu@outeredge
+\newdimen\cqu@mininneredge
+\newdimen\cqu@maxinneredge
+\newdimen\cqu@minouteredge
+\newdimen\cqu@maxouteredge
+\newdimen\cqu@lastmininneredge
+\newdimen\cqu@lastmaxinneredge
+\newdimen\cqu@lastminouteredge
+\newdimen\cqu@lastmaxouteredge
+\newif\ifcqu@pairedgesmeasured
+\newdimen\cqu@figureleft
+\newdimen\cqu@figureright
+\newsavebox{\cqu@figureleftbox}
+\newsavebox{\cqu@figurerightbox}
+\newcount\cqu@figurerows
+% 只容纳 TeX 与图形驱动的数值舍入，排版算法按原比例判定是否有解。
+\newcommand{\cqu@figuretolerance}{.02mm}
+\newcommand{\cqu@figureerror}[1]{%
+  \PackageError{cquthesis}{#1}{Redesign the figure while preserving the source aspect ratios.}}
+\newcommand{\cqu@checkfigurebound}[3]{%
+  \ifdim#1<\dimexpr#2-\cqu@figuretolerance\relax
+    \cqu@figureerror{Figure width is below its permitted range}%
+  \fi
+  \ifdim#1>\dimexpr#3+\cqu@figuretolerance\relax
+    \cqu@figureerror{Figure width exceeds its permitted range}%
+  \fi
+}
+\NewDocumentCommand{\cqufigureimage}{m m m}{%
+  \begingroup
+  \cqu@figureleft=#2\relax
+  \ifstrequal{#1}{medium}{%
+    \cqu@checkfigurebound{\cqu@figureleft}{120mm}{140mm}%
+    \ifdim\cqu@figureleft<140mm\else
+      \cqu@figureerror{The medium figure range ends before 140mm}%
+    \fi
+  }{%
+    \ifstrequal{#1}{full}{%
+      \cqu@checkfigurebound{\cqu@figureleft}{140mm}{150mm}%
+    }{\cqu@figureerror{Unknown figure width tier #1}}%
+  }%
+  \cqu@checkfigurebound{\cqu@figureleft}{0pt}{\linewidth}%
+  \centering\includegraphics[width=\cqu@figureleft,keepaspectratio]{#3}\par
+  \endgroup
+}
+% 每段续图重复同一对列参考宽度。每调用一次 \cqufigurepairrow 生成一对分图。
+\NewDocumentEnvironment{cqupairedfigure}{O{htbp} m m}{%
+  \begin{cqusubfigurefigure}[#1]%
+  \cqu@figureleft=#2\relax
+  \cqu@figureright=#3\relax
+  \cqu@checkfigurebound{\cqu@figureleft}{60mm}{75mm}%
+  \cqu@checkfigurebound{\cqu@figureright}{60mm}{75mm}%
+  \cqu@checkfigurebound{\dimexpr\cqu@figureleft+\cqu@figureright+\cquFigureGap\relax}{0pt}{150mm}%
+  \cqu@checkfigurebound{\dimexpr\cqu@figureleft+\cqu@figureright+\cquFigureGap\relax}{0pt}{\linewidth}%
+  \cqu@figurerows=0\relax
+  \cqu@pairedgesmeasuredfalse
+}{%
+  \ifnum\cqu@figurerows<1\relax
+    \cqu@figureerror{A paired figure requires at least one complete pair}%
+  \fi
+  \global\cqu@pairlastleft=\cqu@figureleft
+  \global\cqu@pairlastright=\cqu@figureright
+  \global\cqu@lastmininneredge=\cqu@mininneredge
+  \global\cqu@lastmaxinneredge=\cqu@maxinneredge
+  \global\cqu@lastminouteredge=\cqu@minouteredge
+  \global\cqu@lastmaxouteredge=\cqu@maxouteredge
+  \end{cqusubfigurefigure}%
+}
+\NewDocumentCommand{\cquContinuePairedFigure}{}{%
+  \ifdim\cqu@pairlastleft=\cqu@figureleft\else
+    \cqu@figureerror{Continued figure must reuse the same column reference widths}%
+  \fi
+  \ifdim\cqu@pairlastright=\cqu@figureright\else
+    \cqu@figureerror{Continued figure must reuse the same column reference widths}%
+  \fi
+  \cqu@mininneredge=\cqu@lastmininneredge
+  \cqu@maxinneredge=\cqu@lastmaxinneredge
+  \cqu@minouteredge=\cqu@lastminouteredge
+  \cqu@maxouteredge=\cqu@lastmaxouteredge
+  \cqu@pairedgesmeasuredtrue
+  \ContinuedFloat
+  \captionsetup{list=false}%
+}
+% Relative to the row centre, both inner edges have the same drift
+% because the gap is fixed. The outer edges move symmetrically.
+\newcommand{\cqu@checkfiguredrift}[3]{%
+  \ifcqu@pairedgesmeasured
+    \ifdim#1<#2\relax#2=#1\relax\fi
+    \ifdim#1>#3\relax#3=#1\relax\fi
+  \else
+    #2=#1\relax
+    #3=#1\relax
+  \fi
+  \ifdim\dimexpr#3-#2\relax>\dimexpr\cquFigureColumnTolerance+1sp\relax
+    \cqu@figureerror{Figure column edges differ by more than 0.10mm}%
+  \fi
+}
+\newcommand{\cqu@panelbox}[3]{%
+  \begin{minipage}[t]{#1}%
+    \vspace{0pt}\centering
+    \usebox{#2}\par
+    {\cqufigurecaptionfont #3\strut\par}%
+  \end{minipage}%
+}
+% 参数为共同高度、左图、左图分图题、右图、右图分图题。
+% 分图题传入原标号，续图可以从 (c) 等标号继续。
+\NewDocumentCommand{\cqufigurepairrow}{m m +m m +m}{%
+  \sbox{\cqu@figureleftbox}{\includegraphics[height=#1,keepaspectratio]{#2}}%
+  \sbox{\cqu@figurerightbox}{\includegraphics[height=#1,keepaspectratio]{#4}}%
+  \cqu@checkfigurebound{\wd\cqu@figureleftbox}{60mm}{75mm}%
+  \cqu@checkfigurebound{\wd\cqu@figurerightbox}{60mm}{75mm}%
+  \cqu@inneredge=\dimexpr(\wd\cqu@figureleftbox-\wd\cqu@figurerightbox)/2\relax
+  \cqu@outeredge=\dimexpr(\wd\cqu@figureleftbox+\wd\cqu@figurerightbox)/2\relax
+  \cqu@checkfiguredrift{\cqu@inneredge}{\cqu@mininneredge}{\cqu@maxinneredge}%
+  \cqu@checkfiguredrift{\cqu@outeredge}{\cqu@minouteredge}{\cqu@maxouteredge}%
+  \cqu@pairedgesmeasuredtrue
+  \cqu@checkfigurebound{\dimexpr\wd\cqu@figureleftbox+\wd\cqu@figurerightbox+\cquFigureGap\relax}{0pt}{150mm}%
+  \cqu@checkfigurebound{\dimexpr\wd\cqu@figureleftbox+\wd\cqu@figurerightbox+\cquFigureGap\relax}{0pt}{\linewidth}%
+  \cqu@checkfigurebound{\dimexpr\wd\cqu@figureleftbox+\wd\cqu@figurerightbox\relax}%
+    {\dimexpr\cqu@figureleft+\cqu@figureright\relax}{\dimexpr\cqu@figureleft+\cqu@figureright\relax}%
+  \ifnum\cqu@figurerows>0\relax\cqusubfigrowgap\fi
+  \advance\cqu@figurerows by 1\relax
+  \par\noindent
+  \makebox[\linewidth][c]{%
+    \cqu@panelbox{\wd\cqu@figureleftbox}{\cqu@figureleftbox}{#3}%
+    \hspace{\cquFigureGap}%
+    \cqu@panelbox{\wd\cqu@figurerightbox}{\cqu@figurerightbox}{#5}%
+  }\par
+}
+\newif\ifcqu@figurereview
+\newcommand{\cquEnableFigureReviewDraft}{\cqu@figurereviewtrue}
+\NewDocumentCommand{\cqufigureredesignnote}{m +m}{%
+  \ifcqu@figurereview
+    \par\smallskip\noindent
+    {\cqufigurecaptionfont\heiti 图#1待重新构图。\normalfont\cqufigurecaptionfont #2\par}%
+  \else
+    \cqu@figureerror{Figure #1 still needs a redesigned layout}%
+  \fi
+}

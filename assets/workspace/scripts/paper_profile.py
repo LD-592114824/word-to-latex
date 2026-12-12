@@ -7,6 +7,8 @@ from pathlib import Path
 import shutil
 
 import yaml
+from thesis_dataset import source_for
+from appendix_parts import FILES as APPENDIX_FILES
 
 
 DEGREES = {
@@ -133,9 +135,8 @@ BLIND_TITLE_PAGES = r'''
 }{\makecover}
 '''
 
-COMPONENTS = ('appendix.tex', 'achievements.tex', 'dataset.tex', 'ack.tex',
-              'denotation.tex', 'abbreviate.tex')
-REVIEW_OMISSIONS = {'achievements.tex', 'dataset.tex', 'ack.tex'}
+COMPONENTS = (*APPENDIX_FILES, 'ack.tex', 'denotation.tex', 'abbreviate.tex')
+REVIEW_OMISSIONS = {*APPENDIX_FILES, 'ack.tex'}
 THESIS_PDF_PAGES = ('outer-cover.pdf', 'title-pages.pdf', 'approved-declaration.pdf')
 BLIND_PDF_PAGES = ('blind-outer-cover.pdf', 'blind-title-pages.pdf')
 CONFIDENTIAL_PDF_PAGES = tuple(f'confidential-{name}' for name in THESIS_PDF_PAGES)
@@ -245,6 +246,7 @@ def make_project(root: Path, profile: PaperProfile, title_tex: str = '',
         missing = [name for name in (cover, declaration) if not (root / 'input' / name).is_file()]
         if missing:
             raise FileNotFoundError('请将学校封面和已签署声明放入 input/，缺少 ' + '、'.join(missing))
+    dataset = source_for(root / 'input', profile.blind_review)
     output = root / 'output'
     project = output / 'project'
     if project.resolve() != root.resolve() / 'output/project':
@@ -261,13 +263,20 @@ def make_project(root: Path, profile: PaperProfile, title_tex: str = '',
         if src.is_file() and (src.suffix in {'.cls', '.cfg', '.sty', '.bst'}
                               or src.name.startswith('LICENSE')
                               or src.name in {'.latexmkrc', 'README_FORMAT_PROFILES.md',
-                                              'README_THESIS_COMPONENTS.md'}):
+                                              'README_THESIS_COMPONENTS.md', 'README_SUBFIGURE_GRID_TEMPLATE.md',
+                                              'README_EQUATION_SPACING.md'}):
             shutil.copy2(src, project)
     shutil.copy2(root / 'runtime/ctexopts.cfg', project)
     if profile.is_thesis:
         shutil.copy2(template / 'figures/CQUbadge.pdf', project / 'figures')
+    if profile.is_graduate:
+        shutil.copy2(template / 'figures/CQU-cover-seal.pdf', project / 'figures')
     for name in (*COMPONENTS, *selected_pages(profile)):
         if profile.blind_review and name in REVIEW_OMISSIONS:
+            continue
+        if name == 'dataset.tex':
+            if dataset:
+                (project / 'contents' / name).write_text(dataset, encoding='utf-8')
             continue
         supplied = root / 'input' / name
         if supplied.is_file():

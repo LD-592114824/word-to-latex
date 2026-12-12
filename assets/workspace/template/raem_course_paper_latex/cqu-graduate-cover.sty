@@ -1,69 +1,96 @@
-\ProvidesPackage{cqu-graduate-cover}[2026/12/10 CQU graduate title pages]
-
-% Positions in PDF points from the top-left of A4, measured from the
-% reference project's Word-exported cover.pdf, pp. 1 and 3.
+% A4, coordinates in PDF points from the upper left. Reference: cover.pdf 1,3.
+\ProvidesPackage{cqu-graduate-cover}[2026/12/12 CQU graduate title pages]
 \newif\ifcqucoverblankbacks
 \if@twosideprint\cqucoverblankbackstrue\fi
-
+\cqu@def@term{coverctitle}
+\cqu@def@term{coveretitle}
+\cqu@def@term{authyear}
+\cqu@def@term{authmonth}
+\cqu@def@term{authphone}
+\cqu@def@term{authemail}
 \newcommand{\cqu@coverline}[4]{%
   \put(#1,-#2){\makebox[0pt][c]{\fontsize{#3bp}{#3bp}\selectfont #4}}}
-\newcommand{\cqu@covertitle}[6]{%
-  \put(#1,-#2){\hbox to 0pt{\hss\vtop{%
-    \hsize=#3bp\relax
-    \centering\fontsize{#4bp}{#5bp}\selectfont #6\par
-  }\hss}}}
+\newbox\cqu@coverbox
+\newcommand{\cqu@covertitle}[7]{%
+  \setbox\cqu@coverbox=\vtop{\hsize=#3bp\relax
+    \centering\parindent=0pt\parskip=0pt\fontsize{#4bp}{#5bp}\selectfont
+    \hyphenpenalty=10000\exhyphenpenalty=0\relax
+    \noindent#7\par}%
+  \ifdim\dp\cqu@coverbox>#6bp
+    \PackageError{cqu-graduate-cover}{Cover text exceeds its allotted space near #2}%
+      {Review the field and the optional title line breaks. Do not shrink the type.}%
+  \fi
+  \put(#1,-#2){\makebox[0pt][c]{\box\cqu@coverbox}}}
 \newcommand{\cqu@coverbadge}[2]{%
-  \put(#1,-#2){\raisebox{-\height}{\includegraphics[width=95.05bp]{CQUbadge.pdf}}}}
-
-\newcommand{\cqu@coverblankback}{%
-  \ifcqucoverblankbacks
-    \cqu@printblankpage
-  \fi}
+  \put(#1,-#2){\raisebox{-\height}{\includegraphics[width=95.05bp]{figures/CQU-cover-seal.pdf}}}}
+\newcommand{\cqu@coverblankback}{\ifcqucoverblankbacks\cqu@printblankpage\fi}
 \newcommand{\cqu@graduatecoverpage}[1]{%
   \thispagestyle{style@empty}%
-  \AddToHookNext{shipout/foreground}{#1}%
-  \null\clearpage
-  \cqu@coverblankback}
+  \AddToHookNext{shipout/foreground}{\begingroup
+    \rmfamily\setstretch{1}\parindent=0pt\parskip=0pt
+    \xeCJKsetup{PunctStyle=plain}#1\endgroup}%
+  \null\clearpage\cqu@coverblankback}
+\newcommand{\cqu@coversupervisorlabel}[2]{\ifdefempty{#1}{#2}{#1}}
+% Two-character names, ranks and categories occupy three Han cells.
+\ExplSyntaxOn
+\tl_new:N \l_cqu_cover_value_tl
+\seq_new:N \l_cqu_cover_parts_seq
+\cs_new_protected:Npn \cqu_cover_short:n #1 {
+  \regex_match:nnTF {\A [\x{4E00}-\x{9FFF}]{2} \Z} {#1}
+    { \tl_head:n {#1} \hspace{16.04bp} \tl_tail:n {#1} } {#1}
+}
+\cs_new_protected:Npn \cqu@shortfield #1 { \exp_args:No \cqu_cover_short:n {#1} }
+\cs_new_protected:Npn \cqu@coverperson #1 {
+  \tl_set:No \l_cqu_cover_value_tl {#1}
+  \regex_replace_all:nnN { \s+ } {} \l_cqu_cover_value_tl
+  \exp_args:NnV \regex_extract_once:nnNTF
+    {\A ([\x{4E00}-\x{9FFF}]{2,4}?) (副教授|教授|讲师|副研究员|研究员|高级工程师|工程师) \Z}
+    \l_cqu_cover_value_tl \l_cqu_cover_parts_seq
+    {
+      \tl_set:Nx \l_tmpa_tl {\seq_item:Nn \l_cqu_cover_parts_seq {2}}
+      \tl_set:Nx \l_tmpb_tl {\seq_item:Nn \l_cqu_cover_parts_seq {3}}
+      \exp_args:NV \cqu_cover_short:n \l_tmpa_tl
+      \hspace{16.04bp}
+      \exp_args:NV \cqu_cover_short:n \l_tmpb_tl
+    }
+    {\cqu@shortfield #1}
+}
+\ExplSyntaxOff
 \newcommand{\cqu@graduatecoverfield}[2]{%
-  \noindent\vtop{\fontsize{16bp}{40bp}\selectfont #1#2\par}\par}
-
-\newcommand{\cqu@coversupervisorlabel}[2]{%
-  \ifdefempty{#1}{#2}{#1}}
-
+  \noindent\vtop{\hsize=305bp\raggedright\fontsize{16bp}{40.012bp}\selectfont #1#2\par}\par}
 \newcommand{\cqu@graduatecoverCN}{%
   \cqu@graduatecoverpage{%
-    \begingroup\rmfamily\heiti\setstretch{1}\xeCJKsetup{PunctStyle=plain}%
-    \cqu@covertitle{311.8bp}{109bp}{405}{22}{30}{\cqu@ctitle}%
+    \heiti
+    \cqu@covertitle{311.85bp}{109.03bp}{331}{22}{30.02}{72}{%
+      \ifdefempty{\cqu@coverctitle}{\cqu@ctitle}{\cqu@coverctitle}}%
     \cqu@coverbadge{253.9bp}{200.8bp}%
-    \cqu@coverline{311.3bp}{380.9bp}{26}{\cqu@thesistypenameCN}%
-    \cqu@coverline{311.4bp}{410.9bp}{16}{\cqu@degreecategoryCN}%
-    \put(236.4bp,-488.9bp){\vtop{%
-      \hsize=305bp \parindent=0pt \parskip=0pt
-      \raggedright\fontsize{16bp}{40bp}\selectfont
-      \cqu@graduatecoverfield{学生姓名：}{\cqu@cauthor}%
-      \cqu@graduatecoverfield{指导教师：}{\cqu@csupervisor}%
+    \cqu@coverline{311.33bp}{380.85bp}{26}{\cqu@thesistypenameCN}%
+    \cqu@coverline{311.38bp}{410.87bp}{16}{\cqu@degreecategoryCN}%
+    \setbox\cqu@coverbox=\vtop{%
+      \hsize=305bp\parindent=0pt\parskip=0pt\raggedright\fontsize{16bp}{40.012bp}\selectfont
+      \cqu@graduatecoverfield{学生姓名：}{\cqu@shortfield\cqu@cauthor}%
+      \cqu@graduatecoverfield{指导教师：}{\cqu@coverperson\cqu@csupervisor}%
       \ifcqu@academic
         \ifdefempty{\cqu@ccosupervisor}{}{%
-          \cqu@graduatecoverfield{\cqu@coversupervisorlabel{\cqu@csupervisorrole}{合作导师}：}{\cqu@ccosupervisor}}%
-        \cqu@graduatecoverfield{学科门类：}{\cqu@cdegreecategory}%
+          \cqu@graduatecoverfield{\cqu@coversupervisorlabel{\cqu@csupervisorrole}{合作导师}：}{\cqu@coverperson\cqu@ccosupervisor}}%
+        \cqu@graduatecoverfield{学科门类：}{\cqu@shortfield\cqu@cdegreecategory}%
         \cqu@graduatecoverfield{学科名称：}{\cqu@cmajor}%
       \else
         \ifdefempty{\cqu@cpsupervisor}{}{%
-          \cqu@graduatecoverfield{\cqu@coversupervisorlabel{\cqu@csupervisorrole}{兼职导师}：}{\cqu@cpsupervisor}}%
-        \ifdefempty{\cqu@cengineeringfield}{%
-          \cqu@graduatecoverfield{专业学位类别：}{\cqu@cdegreecategory}%
-        }{%
-          \cqu@graduatecoverfield{专业学位类别：}{\cqu@cdegreecategory}%
-          \cqu@graduatecoverfield{\hphantom{专业学位类别：}}{（\cqu@cengineeringfield）}%
-        }%
+          \cqu@graduatecoverfield{\cqu@coversupervisorlabel{\cqu@csupervisorrole}{兼职导师}：}{\cqu@coverperson\cqu@cpsupervisor}}%
+        \cqu@graduatecoverfield{专业学位类别：}{\cqu@cdegreecategory}%
+        \ifdefempty{\cqu@cengineeringfield}{}{%
+          \cqu@graduatecoverfield{\hphantom{专业学位类别：}}{（\cqu@cengineeringfield）}}%
       \fi
       \cqu@graduatecoverfield{研究方向：}{\cqu@cresearchdirection}%
-      \cqu@graduatecoverfield{答辩委员会主席：}{\cqu@cchair}%
+      \cqu@graduatecoverfield{答辩委员会主席：}{\cqu@coverperson\cqu@cchair}%
       \cqu@graduatecoverfield{授位时间：}{\cqu@mycdate}%
-    }}%
-    \endgroup
+    }%
+    \ifdim\dp\cqu@coverbox>307bp
+      \PackageError{cqu-graduate-cover}{Chinese cover fields exceed the page}{Review long fields and supervisor roles.}%
+    \fi
+    \put(236.35bp,-488.90bp){\box\cqu@coverbox}%
   }}
-
 \newcommand{\cqu@defaultcoverdegree}{%
   \ifcqu@academic
     \ifcqu@doctor
@@ -79,43 +106,39 @@
   \ifdefempty{\cqu@edegree}
     {\ifdefempty{\cqu@edgree}{\cqu@defaultcoverdegree}{\cqu@edgree}}
     {\cqu@edegree}}
+
+\newcommand{\cqu@coverenglish}[3]{\cqu@coverline{311.88bp}{#1bp}{#2}{#3}}
 \newcommand{\cqu@graduatecoverEN}{%
   \cqu@graduatecoverpage{%
-    \begingroup\rmfamily\setstretch{1}%
-    \cqu@covertitle{313bp}{105.5bp}{405}{22}{20}{\textbf{\cqu@etitle}}%
-    \cqu@coverbadge{262.7bp}{211.69bp}%
-    \cqu@coverline{313bp}{365.1bp}{15}{A \ifcqu@master thesis\else dissertation\fi
-      \ submitted to Chongqing University}%
-    \cqu@coverline{313bp}{395.1bp}{15}{in partial fulfillment of the requirement}%
-    \cqu@coverline{313bp}{425.1bp}{15}{for the \ifcqu@academic\else professional \fi degree of}%
-    \cqu@covertitle{313bp}{455.1bp}{485}{15}{30}{\cqu@resolvedcoverdegree}%
+    \frenchspacing\addfontfeatures{Kerning=On,Ligatures=NoCommon}%
+    \cqu@covertitle{311.88bp}{105.53bp}{400}{22}{25.385}{90}{%
+      \bfseries\spaceskip=5.32bp\relax\ifdefempty{\cqu@coveretitle}{\cqu@etitle}{\cqu@coveretitle}}%
+    \cqu@coverbadge{262.70bp}{211.69bp}%
+    \cqu@coverenglish{365.10}{15}{A \ifcqu@master thesis\else dissertation\fi\ submitted to Chongqing University}%
+    \cqu@coverenglish{395.12}{15}{in partial fulfillment of the requirement}%
+    \cqu@coverenglish{425.12}{15}{for the \ifcqu@academic\else professional \fi degree of}%
+    \cqu@covertitle{311.88bp}{455.12bp}{485}{15}{25}{24}{\cqu@resolvedcoverdegree}%
     \ifcqu@academic
       \ifdefempty{\cqu@emajor}{}{%
-        \cqu@coverline{313bp}{485.1bp}{15}{in}%
-        \cqu@covertitle{313bp}{515.2bp}{485}{15}{30}{\cqu@emajor}}%
-    \fi
-    \cqu@coverline{313bp}{545.2bp}{15}{by}%
-    \cqu@coverline{313bp}{587.2bp}{18}{\textbf{\cqu@eauthor}}%
-    \ifcqu@academic\else
+        \cqu@coverenglish{485.15}{15}{in}%
+        \cqu@covertitle{311.88bp}{515.15bp}{485}{15}{25}{24}{\cqu@emajor}}%
+    \else
       \ifdefempty{\cqu@eengineeringfield}{}{%
-        \cqu@coverline{313bp}{617.2bp}{15}{(\cqu@eengineeringfield)}}%
+        \cqu@coverenglish{485.15}{15}{in}%
+        \cqu@covertitle{311.88bp}{515.15bp}{485}{15}{25}{24}{\cqu@eengineeringfield}}%
     \fi
-    \cqu@covertitle{313bp}{647.2bp}{485}{18}{30}{\textbf{Supervisor: \cqu@esupervisor}}%
+    \cqu@coverenglish{545.15}{15}{by}%
+    \cqu@covertitle{311.88bp}{587.18bp}{485}{18}{25}{34}{\bfseries\cqu@eauthor}%
+    \cqu@covertitle{311.88bp}{647.20bp}{485}{18}{25}{22}{\bfseries Supervisor: \cqu@esupervisor}%
     \ifcqu@academic
       \ifdefempty{\cqu@ecosupervisor}{}{%
-        \cqu@covertitle{313bp}{677.2bp}{485}{18}{30}{%
-          \textbf{\cqu@coversupervisorlabel{\cqu@esupervisorrole}{Co-supervisor}: \cqu@ecosupervisor}}}%
+        \cqu@covertitle{311.88bp}{677.20bp}{485}{18}{25}{45}{%
+          \bfseries\cqu@coversupervisorlabel{\cqu@esupervisorrole}{Co-supervisor}: \cqu@ecosupervisor}}%
     \else
       \ifdefempty{\cqu@epsupervisor}{}{%
-        \cqu@covertitle{313bp}{677.2bp}{485}{18}{30}{%
-          \textbf{\cqu@coversupervisorlabel{\cqu@esupervisorrole}{Co-supervisor}: \cqu@epsupervisor}}}%
+        \cqu@covertitle{311.88bp}{677.20bp}{485}{18}{25}{45}{%
+          \bfseries\cqu@coversupervisorlabel{\cqu@esupervisorrole}{Co-supervisor}: \cqu@epsupervisor}}%
     \fi
-    \ifdefempty{\cqu@eresearchdirection}{}{%
-      \cqu@covertitle{313bp}{707.2bp}{485}{15}{20}{Research direction: \cqu@eresearchdirection}}%
-    \ifdefempty{\cqu@echair}{%
-      \cqu@coverline{313bp}{749.2bp}{18}{\textbf{\cqu@myedate}}%
-    }{%
-      \cqu@covertitle{313bp}{737.2bp}{485}{15}{20}{Chair of the Defense Committee: \cqu@echair}%
-      \cqu@coverline{313bp}{779.2bp}{18}{\textbf{\cqu@myedate}}}%
-    \endgroup
+    \cqu@coverenglish{749.22}{18}{\textbf{\cqu@myedate}}%
   }}
+\endinput

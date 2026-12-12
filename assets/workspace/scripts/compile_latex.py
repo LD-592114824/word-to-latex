@@ -1,6 +1,7 @@
 from __future__ import annotations
 import os, shutil, subprocess, sys, json
 from pathlib import Path
+from thesis_dataset import validate_project
 from inspect_log import inspect
 from paper_profile import THESIS_PDF_PAGES, BLIND_PDF_PAGES, CONFIDENTIAL_PDF_PAGES
 
@@ -63,6 +64,7 @@ def exe(name):
     raise RuntimeError(f"找不到 {name}；请安装 TeX Live/TinyTeX，或设置 {name.upper()} 为可执行文件的完整路径。")
 def compile_project(project, build):
     project=Path(project); build=Path(build); build.mkdir(parents=True,exist_ok=True)
+    validate_project(project)
     prepare_front_print_pages(project)
     engine=exe("xelatex")
     environment = os.environ.copy()

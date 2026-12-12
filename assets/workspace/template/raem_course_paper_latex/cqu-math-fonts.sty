@@ -1,0 +1,64 @@
+\ProvidesPackage{cqu-math-fonts}[2026/12/12 Times New Roman math for XeLaTeX]
+\RequirePackage{cqu-algorithm-fonts}
+% Reuse the four checked Times faces. Preserve AMS math classes, script
+% sizing, limits and extensible glyph assembly in specialist families.
+\ExplSyntaxOn
+\cs_new_protected:Npn \cqu_math_symbol:nnN #1#2#3
+  {
+    \Umathcode `#3 = #1 \symcquAlgoRoman `#3\scan_stop:
+    \Umathchardef #2 = #1 \symcquAlgoRoman `#3\scan_stop:
+  }
+\cs_new_protected:Npn \cqu_math_times:
+  {
+    \tl_if_empty:NTF \l_cqu_algo_missing_faces_tl
+    {
+      \cqu_algo_math_range:Nnn \symcquAlgoRoman 0 9
+      \cqu_algo_math_range:Nnn \symcquAlgoItalic A Z
+      \cqu_algo_math_range:Nnn \symcquAlgoItalic a z
+      \cqu_algo_math_greek:
+      \cs_set_eq:NN \mathrm \cquAlgoMathRoman
+      \cs_set_eq:NN \mathit \cquAlgoMathItalic
+      \cs_set_eq:NN \mathnormal \cquAlgoMathItalic
+      \cs_set_eq:NN \mathbf \cquAlgoMathBold
+      \cs_set:cpn {operator@font} { \mathgroup\symcquAlgoRoman }
+      \clist_map_inline:nn {
+        0\partial ∂, 0\infty ∞, 0\ell ℓ, 0\hbar ℏ, 0\prime ′,
+        2\pm ±, 2\times ×, 2\div ÷, 2\cdot ∙, 2\cap ∩,
+        3\leq ≤, 3\geq ≥, 3\neq ≠, 3\approx ≈, 3\equiv ≡,
+        3\leftrightarrow ↔, 3\leftarrow ←, 3\rightarrow →
+      } { \cqu_math_symbol:nnN ##1 }
+      \cs_set_protected:Npn \dot { \Umathaccent 0 \symcquAlgoRoman "02D9 ~ }
+      \cs_set_protected:Npn \ddot { \Umathaccent 0 \symcquAlgoRoman "00A8 ~ }
+      \cs_set_protected:Npn \ldots { \ifmmode\mathinner{\Umathchar 0 \symcquAlgoRoman "2026 ~}\else\textellipsis\fi }
+      \cs_set_eq:NN \le \leq
+      \cs_set_eq:NN \ge \geq
+      \cs_set_eq:NN \ne \neq
+      \cs_set_eq:NN \to \rightarrow
+      \cs_set_eq:NN \gets \leftarrow
+      \Umathcode 43 = 2 \symcquAlgoRoman 43 ~
+      \Umathcode 45 = 2 \symcquAlgoRoman "2212 ~
+      \Umathcode "2212 = 2 \symcquAlgoRoman "2212 ~
+      \Umathcode 61 = 3 \symcquAlgoRoman 61 ~
+      \Umathcode 60 = 3 \symcquAlgoRoman 60 ~
+      \Umathcode 62 = 3 \symcquAlgoRoman 62 ~
+      \Umathcode 46 = 0 \symcquAlgoRoman 46 ~
+      \Umathcode 44 = 6 \symcquAlgoRoman 44 ~
+      \Umathcode 59 = 6 \symcquAlgoRoman 59 ~
+      \Umathcode 58 = 3 \symcquAlgoRoman 58 ~
+      \Umathcode 47 = 0 \symcquAlgoRoman 47 ~
+      \Umathcode 40 = 4 \symcquAlgoRoman 40 ~
+      \Umathcode 41 = 5 \symcquAlgoRoman 41 ~
+      \Umathcode 91 = 4 \symcquAlgoRoman 91 ~
+      \Umathcode 93 = 5 \symcquAlgoRoman 93 ~
+      \ifnum\symcquAlgoRoman<16~
+      \Umathcode 124 = 0 \symcquAlgoRoman 124 ~
+      \delcode 40 = \numexpr \symcquAlgoRoman*1048576+40*4096+\symlargesymbols*256+0\relax
+      \delcode 41 = \numexpr \symcquAlgoRoman*1048576+41*4096+\symlargesymbols*256+1\relax
+      \delcode 91 = \numexpr \symcquAlgoRoman*1048576+91*4096+\symlargesymbols*256+2\relax
+      \delcode 93 = \numexpr \symcquAlgoRoman*1048576+93*4096+\symlargesymbols*256+3\relax
+      \fi
+    } { \cquAlgorithmTimes }
+  }
+\AddToHook{begindocument/end}{\cqu_math_times:}
+\ExplSyntaxOff
+\endinput
