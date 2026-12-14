@@ -264,7 +264,7 @@ def make_project(root: Path, profile: PaperProfile, title_tex: str = '',
                               or src.name.startswith('LICENSE')
                               or src.name in {'.latexmkrc', 'README_FORMAT_PROFILES.md',
                                               'README_THESIS_COMPONENTS.md', 'README_SUBFIGURE_GRID_TEMPLATE.md',
-                                              'README_EQUATION_SPACING.md'}):
+                                              'README_EQUATION_SPACING.md', 'README_ENUM_LABEL_SPACING_UPDATE.md'}):
             shutil.copy2(src, project)
     shutil.copy2(root / 'runtime/ctexopts.cfg', project)
     if profile.is_thesis:

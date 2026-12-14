@@ -966,97 +966,23 @@
 %=========================================================
 % 正文编号段落环境模板化封装
 %=========================================================
-% 背景：Word 初稿迁移到 LaTeX 时，模型容易把正文中的“1.、2.、3.”
-% 编号段落转换为默认 enumerate。LaTeX 默认 enumerate 偏列表风格，
-% 编号左边界、正文悬挂缩进和上下间距容易与中文论文正文不一致。
-%
-% 本节提供两层保障：
-%   1. 推荐主动使用 cquenum 环境表示正文编号段落；
-%   2. 对默认 enumerate 做兜底重设，即使 Word 转 LaTeX 时误用了
-%      enumerate，也尽量保持编号段落与正文段首缩进一致。
-%
-% 使用示例：
-%   \begin{cquenum}
-%     \item \cqufunc{ransac_ground_segmentation()}：用于 RANSAC 地面点分割；
-%     \item \cqufunc{mle_elevation_estimation()}：根据点云高程噪声权重计算网格高程；
-%   \end{cquenum}
-%
+% 正文分点使用 \begin{cquenum}\item ...\end{cquenum}。
+% 编号占普通段落首字的位置。续行从版心左缘开始，项内另起一段照常缩进。
+% 默认 enumerate 的一级沿用此规则，附录在自己的环境内另设 enumerate。
 % 代码/函数名行内显示命令：可直接写下划线，不必手动转义为 \_。
 \DeclareRobustCommand{\cqufunc}[1]{\texttt{\detokenize{#1}}}
 
 % 正文编号段落：推荐在正文中使用。
 \newlist{cquenum}{enumerate}{3}
-% 编号与正文之间的距离：约等于一个半角空格。
-% 原先固定 labelwidth=2.2em 会导致 “1.” 与正文首字距离过远；
-% 这里改为按照实际编号宽度计算 labelwidth，再用 labelsep 控制编号点号后的空白。
+% wide 读取外层段首缩进，令 leftmargin 与 labelwidth 为零，
+% 按实际编号宽度排字。单、双位数不改变续行位置，嵌套也不累加左边距。
 \newlength{\cquenumlabelsep}
 \setlength{\cquenumlabelsep}{0.5em}
-
-\setlist[cquenum,1]{
-  label=\arabic*.,
-  align=left,
-  labelindent=\parindent,
-  labelwidth=\widthof{9.},
-  labelsep=\cquenumlabelsep,
-  leftmargin=!,
-  itemindent=0pt,
-  listparindent=\parindent,
-  topsep=0pt,
-  partopsep=0pt,
-  parsep=0pt,
-  itemsep=0pt,
-  before={\setstretch{1.0}\normalsize}
-}
-\setlist[cquenum,2]{
-  label=(\arabic*),
-  align=left,
-  labelindent=\parindent,
-  labelwidth=\widthof{(9)},
-  labelsep=\cquenumlabelsep,
-  leftmargin=!,
-  itemindent=0pt,
-  listparindent=\parindent,
-  topsep=0pt,
-  partopsep=0pt,
-  parsep=0pt,
-  itemsep=0pt,
-  before={\setstretch{1.0}\normalsize}
-}
-\setlist[cquenum,3]{
-  label=\alph*),
-  align=left,
-  labelindent=\parindent,
-  labelwidth=\widthof{a)},
-  labelsep=\cquenumlabelsep,
-  leftmargin=!,
-  itemindent=0pt,
-  listparindent=\parindent,
-  topsep=0pt,
-  partopsep=0pt,
-  parsep=0pt,
-  itemsep=0pt,
-  before={\setstretch{1.0}\normalsize}
-}
-
-% 默认 enumerate 兜底设置：
-% 防止 Word 转 LaTeX 时自动生成 enumerate 后版式跑偏。
-% 与 cquenum 一级编号保持一致：编号点号后仅保留约一个半角空格。
-\setlist[enumerate,1]{
-  label=\arabic*.,
-  align=left,
-  labelindent=\parindent,
-  labelwidth=\widthof{9.},
-  labelsep=\cquenumlabelsep,
-  leftmargin=!,
-  itemindent=0pt,
-  listparindent=\parindent,
-  topsep=0pt,
-  partopsep=0pt,
-  parsep=0pt,
-  itemsep=0pt,
-  before={\setstretch{1.0}\normalsize}
-}
-
+\SetEnumitemKey{cqubodyparagraph}{wide=\parindent,labelsep=\cquenumlabelsep,nosep}
+\setlist[cquenum,1]{cqubodyparagraph,label=\arabic*.}
+\setlist[cquenum,2]{cqubodyparagraph,label=(\arabic*)}
+\setlist[cquenum,3]{cqubodyparagraph,label=\alph*)}
+\setlist[enumerate,1]{cqubodyparagraph,label=\arabic*.}
 
 %=====以及定义你自己的功能和常量=======
 \newcommand{\speakyourlove}[1][Mom]{\emph{#1, I Love You!}} 
@@ -1301,8 +1227,10 @@
   \renewcommand{\cftsubsecindent}{21bp}
   % Limit the zero right indent to the TOC, retaining the page-number box.
   \apptocmd{\@cftmaketoctitle}{\cftsetrmarg{0pt}}{}{\PackageError{cquthesis}{Cannot set TOC right indent}{}}
-  \setlist[cquenum,1]{label=（\arabic*）,labelwidth=\widthof{（9）}}
-  \setlist[enumerate,1]{label=（\arabic*）,labelwidth=\widthof{（9）}}
+  % 只追加研究生编号样式，保留上面的段落参数。全角右括号已有字面留白。
+  % \mbox 让 xeCJK 在独立盒首按普通段首处理左括号，避免额外的标点空白。
+  \setlist*[cquenum,1]{label=（\arabic*）,format=\mbox,labelsep=0pt}
+  \setlist*[enumerate,1]{label=（\arabic*）,format=\mbox,labelsep=0pt}
   \IfFontExistsTF{SimSun}{%
     \newfontfamily\cquCircledFont{SimSun}%
     \newcommand{\cqu@circledlistglyph}[1]{{\cquCircledFont\char\numexpr9311+#1\relax}}%
@@ -1315,6 +1243,6 @@
     \else
       （#1）%
     \fi}
-  \setlist[cquenum,2]{label=\cquCircledListNumber{\arabic*}}
+  \setlist*[cquenum,2]{label=\cquCircledListNumber{\arabic*}}
 \fi
 \makeatother
