@@ -42,6 +42,10 @@ def extract_assets(node, archive, relationships, word_text_width):
         drawing = next(iter(xp(blip, "ancestor::w:drawing[1]")))
         rel_id = next(iter(xp(blip, "@r:embed")), None)
         part = relationships.get(rel_id)
+        fallback = part
+        svg = xp(blip, ".//*[local-name()='svgBlip']")
+        if svg:
+            part = relationships.get(svg[0].get('{'+NS['r']+'}embed'))
         extent = next(iter(xp(picture, "./pic:spPr/a:xfrm/a:ext")), None)
         if extent is None:
             extent = next(iter(xp(drawing, ".//wp:extent")), None)
@@ -58,15 +62,16 @@ def extract_assets(node, archive, relationships, word_text_width):
         rotation = int(transform.get("rot", "0")) if transform is not None else 0
         has_flip = (transform is not None
                     and any(transform.get(name) in ("1", "true") for name in ("flipH", "flipV")))
-        record = {"part": part, "word_width_mm": width, "preferred_mm": preferred,
+        record = {"part": part, "fallback": fallback if svg else None, "word_width_mm": width, "preferred_mm": preferred,
                   "crop": crop, "rotation": rotation, "flipped": has_flip}
         try:
             if part is None or rotation % (90 * 60000):
                 raise ValueError("外链图像或任意角度旋转需要核对原始图源")
-            with Image.open(BytesIO(archive.read(part))) as image:
-                aspect = native_aspect(*image.size, crop, quarter_turn=bool(rotation % (180 * 60000)))
+            from image_fidelity import source_info
+            record.update(source_info(archive.read(part), part))
+            aspect = native_aspect(*record["native_size"], crop, quarter_turn=bool(rotation % (180 * 60000)))
             record["aspect"] = [aspect.numerator, aspect.denominator]
-        except (KeyError, OSError, ValueError, Image.DecompressionBombError) as error:
+        except (KeyError, OSError, ValueError, etree.XMLSyntaxError, Image.DecompressionBombError) as error:
             record["problem"] = str(error)
         assets.append(record)
     return assets
@@ -87,7 +92,16 @@ def make_plan(segments):
         return {"kind": tier, "width_mm": width}
     if any(len(segment["assets"]) % 2 for segment in segments):
         raise RedesignRequired("原稿续图在一对分图中间断开，需核对分图锚点并按完整行排版")
-    plan = select_pair_grid(panels)
+    # Intersect the geometric constraints with every source's PPI limit.
+    from figure_layout import PAIR_GAP_MM
+    available = BODY_WIDTH_MM
+    for i in range(0, count, 2):
+        pair_sum = panels[i].aspect + panels[i+1].aspect
+        for j in (i, i+1):
+            original = assets[j].get("word_width_mm")
+            if original and assets[j].get("raster_parts"):
+                available = min(available, PAIR_GAP_MM + original * float(pair_sum / panels[j].aspect))
+    plan = select_pair_grid(panels, available_mm=available)
     if max(plan.heights_mm) > 242:
         raise RedesignRequired("原比例下有一排分图高于正文可放置高度")
     return {"kind": "pair", "left_mm": plan.left_mm, "right_mm": plan.right_mm,

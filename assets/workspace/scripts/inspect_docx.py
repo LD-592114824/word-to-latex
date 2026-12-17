@@ -59,6 +59,11 @@ def inspect(path: Path, build: Path) -> dict:
         else:
             summary = f"整图宽 {layout['width_mm']:.2f} mm，保留图片对象及其内部构图。"
         lines.append(f"- 图 {figure['number']}。{summary}")
+        for segment in figure["segments"]:
+            for asset in segment["assets"]:
+                lines.append(f"  - {asset['part']} · {asset.get('kind', '需核对')} · "
+                             f"原始尺寸 {asset.get('native_size')} {asset.get('units', '')} · Word 宽 {asset.get('word_width_mm')} mm "
+                             f"· 兼容预览 {asset.get('fallback') or '无'}")
     if figure_layout["unmatched_body_anchors"]:
         lines.extend(("", "另有图片尚未匹配图题，请核对图内分图及 Word 中的浮动位置。"))
     (build/"figure_layout_preflight.md").write_text("\n".join(lines)+"\n", encoding="utf-8")

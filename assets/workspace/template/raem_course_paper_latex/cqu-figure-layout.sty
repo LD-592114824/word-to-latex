@@ -35,6 +35,27 @@
     \cqu@figureerror{Figure width exceeds its permitted range}%
   \fi
 }
+% 图源按原像素/矢量嵌入。单图可登记 Word 实际宽度作为上限。
+% 版式检查仍作用于整图栏位，位图在栏内居中。分图按原配对几何校验。
+\newcommand{\cquFigureSourceWidth}[2]{\csdef{cqu@sourcewidth@#1}{#2}}
+\newsavebox{\cqu@sourcebox}
+\newcount\cqu@sourceid
+\newwrite\cqu@sourcefile
+\AtBeginDocument{\immediate\openout\cqu@sourcefile=\jobname.cquimg\relax}
+\AtEndDocument{\immediate\closeout\cqu@sourcefile}
+\newcommand{\cqu@sourcegraphic}[2]{%
+  \begingroup
+  \sbox{\cqu@sourcebox}{\includegraphics[#1,keepaspectratio]{#2}}%
+  \global\advance\cqu@sourceid by 1\relax
+  \immediate\write\cqu@sourcefile{\the\cqu@sourceid|\the\wd\cqu@sourcebox|\the\ht\cqu@sourcebox|#2}%
+  \leavevmode\raisebox{\ht\cqu@sourcebox}[0pt][0pt]{\hypertarget{cquimage.\the\cqu@sourceid}{}}\usebox{\cqu@sourcebox}%
+  \endgroup}
+\newcommand{\cqu@singlegraphic}[1]{%
+  \ifcsdef{cqu@sourcewidth@#1}{%
+    \ifdim\csuse{cqu@sourcewidth@#1}<\cqu@figureleft
+      \cqu@figureleft=\csuse{cqu@sourcewidth@#1}\relax
+    \fi}{}%
+  \cqu@sourcegraphic{width=\cqu@figureleft}{#1}}
 \NewDocumentCommand{\cqufigureimage}{m m m}{%
   \begingroup
   \cqu@figureleft=#2\relax
@@ -49,7 +70,7 @@
     }{\cqu@figureerror{Unknown figure width tier #1}}%
   }%
   \cqu@checkfigurebound{\cqu@figureleft}{0pt}{\linewidth}%
-  \centering\includegraphics[width=\cqu@figureleft,keepaspectratio]{#3}\par
+  \centering\cqu@singlegraphic{#3}\par
   \endgroup
 }
 % 每段续图重复同一对列参考宽度。每调用一次 \cqufigurepairrow 生成一对分图。
@@ -114,8 +135,8 @@
 % 参数为共同高度、左图、左图分图题、右图、右图分图题。
 % 分图题传入原标号，续图可以从 (c) 等标号继续。
 \NewDocumentCommand{\cqufigurepairrow}{m m +m m +m}{%
-  \sbox{\cqu@figureleftbox}{\includegraphics[height=#1,keepaspectratio]{#2}}%
-  \sbox{\cqu@figurerightbox}{\includegraphics[height=#1,keepaspectratio]{#4}}%
+  \sbox{\cqu@figureleftbox}{\cqu@sourcegraphic{height=#1}{#2}}%
+  \sbox{\cqu@figurerightbox}{\cqu@sourcegraphic{height=#1}{#4}}%
   \cqu@checkfigurebound{\wd\cqu@figureleftbox}{60mm}{75mm}%
   \cqu@checkfigurebound{\wd\cqu@figurerightbox}{60mm}{75mm}%
   \cqu@inneredge=\dimexpr(\wd\cqu@figureleftbox-\wd\cqu@figurerightbox)/2\relax

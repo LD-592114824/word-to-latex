@@ -53,6 +53,9 @@ description: Migrate a Word manuscript to a Chongqing University course paper or
 ## 插图预检与等比例排版
 
 - 结合原稿图题、可见页面及续图识别共用图号的独立图片对象。一个 Word 图片对象即使内部拼有多个画面或带分图标号，也算一张图，保留内部构图、内容和比例，仅等比缩放整张。偶数检查只对独立图片对象生效。对照 figure_layout_preflight.md 核对图组及未匹配图片。单图用 2/3 版 120 至不足 140 mm 或正文全版 140–150 mm，结合 Word 图宽占版心的比例与可读性选宽。图组只用偶数分图并两列排，每幅 60–75 mm，固定 6 mm 间距，整排在实际版心内居中。
+- **图片保真是 Word 转 LaTeX 的交付条件。** 直接读取 DOCX 中最高保真图源。优先解析 DrawingML 的 SVG 引用，禁止改用兼容预览、截图、页面渲染或经 Office 降采样的中间件。保留矢量路径、文字、裁切、蒙版和内嵌位图，PNG 保持像素和透明度，JPEG 保留原始编码流。不得重采样、二次有损编码、插值放大或仅改 DPI。原始文件和最终 PDF 都要核验。
+- 单图宽度档位指排版栏位。涉及位图时在栏内等比居中，实际图宽不得超过 Word 原显示宽度。用 \cquFigureSourceWidth 在插图前注册宽度。分图共同缩放不得降低任一分图的有效 PPI。发生冲突请核对原图和可用尺寸，不通过画布填充或压缩来迁就版式。
+- package 和 all 在交付前运行 scripts/image_fidelity.py。核对 build/image_fidelity.md 与 JSON 中的原始像素、有效 PPI、矢量结构和实际落页。按图放大对照 Word 原件，检查小字、细线、色彩、透明度和裁切。发现降质或不能可靠核验时停止打包，回到图源修复后复查。原稿自身清晰度不足时如实列出图号和分辨率。详见[图像保真操作](assets/workspace/template/raem_course_paper_latex/README_SUBFIGURE_GRID_TEMPLATE.md)。
 - 保持原图比例、原稿规定的裁切和分图次序。全组分图同一比例时宽高严格一致。异比例时保持同行等高、6 mm 间距和各排总宽一致。同一列的边缘在任意两排之间最多相差 0.10 mm，续图合并计算。任何改原图宽高比或改造图源都须作者事先明确同意。禁止暗中拉伸、追加裁切、加边、合并、拆分或重排分图以通过检查。
 - 在允许的宽度内尝试等比调整。奇数分图、最小可用列边缘偏差仍超过 0.10 mm，或版式和可读性约束无解时，列原图号、偏差或原因，要求重新构图。允许标注待处理组的复核稿。正式交付前逐图核对实际 PDF，处置全部待重构项。使用 [插图模板说明](assets/workspace/template/raem_course_paper_latex/README_SUBFIGURE_GRID_TEMPLATE.md) 的 \cqufigureimage、cqupairedfigure 和 \cqufigurepairrow，不用历史的错位或末排单幅接口生成新稿。
 

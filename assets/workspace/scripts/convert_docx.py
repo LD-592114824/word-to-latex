@@ -167,7 +167,8 @@ def figure_source(index: int, figure: dict) -> str:
     source_caption = segment["caption"]
     start = FIGURE.match(source_caption).end()
     full_title = source_caption[start:].strip(" ：:、．.。")
-    images = ["word_" + Path(record["part"]).name for record in segment["assets"]]
+    from image_fidelity import output_name
+    images = [output_name(record) for record in segment["assets"]]
     if layout["kind"] == "pair":
         out = [
             r"\begin{cqupairedfigure}[htbp]"
@@ -187,7 +188,8 @@ def figure_source(index: int, figure: dict) -> str:
             )
         end = r"\end{cqupairedfigure}"
     else:
-        out = [r"\begin{figure}[htbp]",
+        from image_fidelity import width_limit
+        out = [r"\begin{figure}[htbp]", width_limit(segment["assets"][0], images[0]),
                r"\cqufigureimage" + f"{{{layout['kind']}}}{{{layout['width_mm']:.6f}mm}}{{{images[0]}}}"]
         end = r"\end{figure}"
     out.extend((
@@ -258,7 +260,7 @@ def convert(root: Path, reference_layout: bool = False, profile: PaperProfile | 
             problem = "续图需使用完整行保留原有标号"
         if not problem and any(
             asset["rotation"] or asset["flipped"] or any(asset["crop"].values())
-            or Path(asset["part"]).suffix.lower() not in (".png", ".jpg", ".jpeg", ".pdf")
+            or Path(asset["part"]).suffix.lower() not in (".png", ".jpg", ".jpeg", ".pdf", ".svg")
             for asset in figure["segments"][0]["assets"]
         ):
             problem = "图片含裁切、方向或格式需保留，请用 prepare 路径按原稿处理"
@@ -266,6 +268,9 @@ def convert(root: Path, reference_layout: bool = False, profile: PaperProfile | 
             figure_issues.append(f"图 {figure['number']} · {problem}")
     if figures["unmatched_body_anchors"]:
         figure_issues.append("有图片尚未匹配图题，请核对原稿位置后使用 prepare 路径迁移")
+    from image_fidelity import vector_inputs
+    vector_files, missing = vector_inputs(root, figures)
+    figure_issues.extend(missing)
     if figure_issues:
         raise RuntimeError("以下插图需要核对或重构\n" + "\n".join(figure_issues))
     figure_at_caption = {
@@ -376,6 +381,9 @@ def convert(root: Path, reference_layout: bool = False, profile: PaperProfile | 
         for name in archive.namelist():
             if name.startswith("word/media/"):
                 (project / "figures" / ("word_" + Path(name).name)).write_bytes(archive.read(name))
+    for filename, original in vector_files.items():
+        (project / "figures" / filename).write_bytes(original.read_bytes())
+
 
     (root / "build/conversion_report.md").write_text(
         f"# Conversion report\n\nTitle: {title}\n\nFormat: {profile.kind}. "
