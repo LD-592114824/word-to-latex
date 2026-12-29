@@ -20,6 +20,49 @@ M={'fig:A':dict(type='figure'),'tab:B':dict(type='table')}
 def plans(seq,**kwargs):
     return ls.propose('\r\n\r\n'.join(seq),M,kwargs,{},fl.ENV,fl.LABEL,{})
 class TestLayout(unittest.TestCase):
+    def test_width_steps(self):
+        for level,lo,hi,full in ((5,114,147,133),(10,108,150,126)):
+            self.assertTrue(fl.single_band('medium',lo,level))
+            self.assertFalse(fl.single_band('medium',lo-.001,level))
+            self.assertTrue(fl.single_band('medium',hi,level))
+            self.assertFalse(fl.single_band('medium',hi+.001,level))
+            self.assertTrue(fl.single_band('full',full,level))
+            self.assertFalse(fl.single_band('full',full-.001,level))
+            self.assertFalse(fl.single_band('full',150.01,level))
+        self.assertFalse(fl.single_band('medium',120,12))
+
+    def test_flex_pairs(self):
+        for w,z,ok in [(57,5,True),(54,5,False),(54,10,True),(53.9,10,False),(72.1,10,False),(60,15,False)]:
+            issues=[]
+            fl.figure_columns(r'\begin{cqupairedfigure}[H]'+('{%gmm}'%w)*2+f'[{z}]'+ls.ROW,'pair',issues)
+            self.assertEqual(not issues,ok)
+
+    def test_flex_cap(self):
+        base=F.replace(r'\cqufigureimage',r'\cquFigureSourceWidth{x.png}{96mm}'+'\n'+r'\cqufigureimage')
+        for pct,mm in ((5,100.8),(10,105.6)):
+            src=base.replace(r'\cqufigureimage',r'\cquFigureFlex{'+str(pct)+'}\n'+r'\cqufigureimage')
+            issues=[]
+            cols=fl.figure_columns(src,'x',issues)
+            self.assertEqual(ls.fingerprint(base,fl.ENV,fl.LABEL),ls.fingerprint(src,fl.ENV,fl.LABEL))
+            obj=dict(key='x',type='figure',columns=cols,count=1,first_image=1)
+            fl.check_widths([obj],[f'1|{mm*72.27/25.4}pt|88pt|x.png'],issues)
+            self.assertFalse(issues)
+            fl.check_widths([obj],[f'1|{(mm+1)*72.27/25.4}pt|88pt|x.png'],issues)
+            self.assertTrue(issues)
+            self.assertTrue(plans([P,base],allow_resize=True,_flex=pct))
+
+    def test_pair_growth_is_not_cumulative(self):
+        group='\n'.join([ls.OPEN+'[H]{60mm}{60mm}[5]',ls.ROW+'{45mm}{x.png}{左}{y.png}{右}',
+                         ls.CAP+'{题}{题}{Title}',r'\label{fig:A}',ls.END])
+        edits=list(ls.split_options(group,True,10))
+        self.assertTrue(edits)
+        for _,_,body in edits:
+            h=ls.HEAD.match(body)
+            self.assertLessEqual(float(h[1])/60*105,100+int(h[3] or 0)+1e-5)
+
+    def test_prose_refs(self):
+        self.assertTrue(fl.spacing_issues(r'\mbox{图~\ref{x}和图~\ref{y}}','test'))
+
     def test_thresholds(self):
         self.assertFalse(ls.exceeded(dict(terminal=False,lines=1.0)))
         self.assertTrue(ls.exceeded(dict(terminal=False,lines=1.00001)))
@@ -152,15 +195,41 @@ class TestLayout(unittest.TestCase):
         self.assertFalse(fl.caption_issues(row,'A'))
         self.assertTrue(fl.caption_issues(row.replace('乙',r'\\乙'),'A'))
         self.assertTrue(fl.caption_issues(ls.CAP+r'{题}{题}[Title]{Forced\\line}','A'))
-    def test_local_reflow(self):
+    def test_prose_is_immutable(self):
         r=dict(top=80,height=600,tails=[dict(page=1,tail=.15,terminal=False)],
                paragraphs=[[1,[0,80],[0,120]]])
         text=P+'\n\n'+F+'\n\n'+'长段落'*30+'。'
         variants=ls.propose(text,M,dict(allow_resize=True),{},fl.ENV,fl.LABEL,{1:.15},r)
-        self.assertTrue(any('自然断行' in name for name,_ in variants))
+        self.assertTrue(variants)
+        self.assertFalse(any('自然断行' in name for name,_ in variants))
+        for prefix in (r'\looseness=-1\relax ',r'\looseness=1\relax ',r'\emergencystretch=4em '):
+            self.assertNotEqual(ls.fingerprint(text,fl.ENV,fl.LABEL),
+                                ls.fingerprint(prefix+text,fl.ENV,fl.LABEL))
         for name,v in variants:
             self.assertEqual(ls.fingerprint(text,fl.ENV,fl.LABEL),ls.fingerprint(v,fl.ENV,fl.LABEL))
             self.assertNotIn(r'\\',v)
+    def test_spacing_controls(self):
+        for cmd in [r'\looseness=1',r'\looseness=-1',r'\tolerance=1800',
+                    r'\pretolerance=900',r'\setlength{\spaceskip}{1pt}',
+                    r'\ziju{0.1}',r'\addfontfeature{LetterSpace=5}',
+                    r'\xeCJKsetup{CJKglue=\hskip 1pt}',r'\textls[80]{字距}']:
+            issues=fl.spacing_issues('第一段。\n'+cmd+'第二段。','demo.tex')
+            self.assertTrue(issues and 'demo.tex:2' in issues[0],cmd)
+    def test_spacing_exclusions(self):
+        text=r"""正文 123~mm，中文与 English。
+% \looseness=1
+\verb|\spaceskip|
+\begin{lstlisting}
+\tolerance=1800
+\end{lstlisting}
+\(a\,b\) 和 $x\,y$，\mbox{12~mm}。"""
+        self.assertEqual(fl.spacing_issues(text,'demo.tex'),[])
+    def test_spacing_scan(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td)
+            (p/'main.tex').write_text(r'\looseness = -1 正文',encoding='utf8')
+            self.assertTrue(any('正文字距' in msg for msg in fl.scan(p)[1]))
     def test_rows(self):
         group='\n'.join([ls.OPEN+'[H]{62mm}{62mm}']+[ls.ROW+'{45mm}{x.png}{('+a+') 左}{y.png}{('+b+') 右}'for a,b in ('ab','cd','ef','gh','ij')]+[ls.CAP+'{题}{题}{Title}',r'\label{fig:A}',ls.END])
         edits=list(ls.split_options(group,True))

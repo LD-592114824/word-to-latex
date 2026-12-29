@@ -1,4 +1,6 @@
 layout_policy:
+  # Fixed prose spacing and line breaking. Only move or resize permitted objects.
+  # 禁止通过调整字距、词距、断行容差或指定段落行数减少留白。
   mode: bounded
   max_pages: 1.5
   # Interior pages only. Match the actual body pitch in bp.
@@ -9,6 +11,8 @@ layout_policy:
   allow_cross_section: true
   # Single columns: medium [120,140) mm, full [140,150] mm. Source caps apply inside.
   min_width_mm: 120
+  # Per-figure escalation from original bounds. No cumulative resizing.
+  max_flex_percent: 10  # 0, 5 or 10. Trial budget is per stage.
   allow_table_pitch: true
   # No fixed paragraph cap when PDF anchors are available.
   fallback_paragraphs: 3

@@ -19,14 +19,12 @@ def digest(x):
 
 def policy_id(p,cfg):
     lock=p/'table-layout.json'
-    return digest(json.dumps([cfg,"fixed-figure-captions-v3",digest(Path(__file__).read_bytes()),digest(lock.read_bytes()) if lock.is_file() else None],
+    return digest(json.dumps([cfg,"fixed-prose-figure-flex-v4",digest(Path(__file__).read_bytes()),digest(lock.read_bytes()) if lock.is_file() else None],
                             sort_keys=True,ensure_ascii=False).encode())
 
-SHORTER=r'\looseness=-1\relax '
 
 def plain(s):
     s=s.strip()
-    s=s.removeprefix(SHORTER)
     # Only this balanced, single-paragraph widow-control wrapper may move intact.
     wrapped=re.fullmatch(r'\\begingroup\\widowpenalty=10000\\relax\s+(.+?)\\par\\endgroup',s,re.S)
     if wrapped:s=wrapped[1].strip()
@@ -42,7 +40,8 @@ START=r'\cquPairedFigureStart'
 CONT=r'\cquContinuePairedFigure'
 CAP=r'\cqufigurecaption'
 SINGLE=re.compile(r'\\cqufigureimage\{(medium|full)\}\{([0-9.]+)mm\}\{([^{}]+)\}')
-HEAD=re.compile(r'\\begin\{cqupairedfigure\}(?:\[[^]]*\])?\{([\d.]+)mm\}\{([\d.]+)mm\}')
+FLEX=re.compile(r'\\cquFigureFlex\{(0|5|10)\}[ \t]*(?:\r?\n)?')
+HEAD=re.compile(r'\\begin\{cqupairedfigure\}(?:\[[^]]*\])?\{([\d.]+)mm\}\{([\d.]+)mm\}(?:\[(0|5|10)\])?')
 REF=re.compile(r'\\(?:ref|autoref|cref)\*?\{([^}]+)\}')
 BLOCK=re.compile(r'(\r?\n[ \t]*\r?\n(?:[ \t]*\r?\n)*)')
 def pieces(text):
@@ -91,27 +90,37 @@ def group_data(s):
     if not cap or not key or not s.rstrip().endswith(END):return
     return head,short,key,rows,tuple(parts),cap
 
-def split_options(s,resize):
+def split_options(s,resize,level=0):
     try:data=group_data(s)
     except (ValueError,IndexError):return
     if not data:return
     head,short,key,rows,parts,cap=data
     n=len(rows)
-    if n<2:return
+    if n<1:return
     nl='\r\n' if '\r\n' in s else '\n'
-    widths=list(map(float,HEAD.fullmatch(head).groups()))
+    widths=list(map(float,HEAD.fullmatch(head).groups()[:2]))
     # Two-page partitions, existing splits and additional intact-row partitions.
     cuts=[parts]+[(i,n-i) for i in range(n-1,0,-1)]+[(n,)]
     for k in range(2,min(n,5)):
         for ab in itertools.islice(itertools.combinations(range(1,n),k),24):
             cuts.append(tuple(b-a for a,b in zip((0,)+ab,ab+(n,))))
     cuts=list(dict.fromkeys(cuts))
-    for scale in ([1,.98,.95] if resize else [1]):
-        if min(widths)*scale<60 or max(widths)*scale>75 or sum(widths)*scale>144.0001:continue
+    baseline=int(HEAD.fullmatch(head)[3] or 0)
+    scales=[1,.98,.95] if resize else [1]
+    if resize and level:
+        # With no per-panel source data in the TeX block, use the most
+        # restrictive original cap consistent with the current allowance.
+        scales.extend([60*(100-level)/100/min(widths),
+                       min(144/sum(widths),75*(100+level)/100/max(widths),(100+level)/(100+baseline))])
+    for scale in dict.fromkeys(scales):
+        permitted=next((v for v in (0,5,10) if min(widths)*scale>=60*(100-v)/100-1e-7 and
+                        max(widths)*scale<=75*(100+v)/100+1e-7 and scale*(100+baseline)<=100+v+1e-7),None)
+        if permitted is None or permitted>max(level,baseline) or sum(widths)*scale>144.000001:continue
         h=head; lines=rows
         if scale!=1:
             mm=lambda x:f'{float(x)*scale:.6f}mm'
             h=OPEN+'[H]{'+mm(widths[0])+'}{'+mm(widths[1])+'}'
+            if permitted:h+=f'[{permitted}]'
             lines=[re.sub(r'^\\cqufigurepairrow\{([\d.]+)mm\}',lambda m:ROW+'{'+mm(m[1])+'}',x) for x in rows]
         for count in cuts:
             if count==parts and scale==1:continue
@@ -267,7 +276,7 @@ def propose(text,objects,cfg,tables,env,labels,focus,report=None,trace=None):
         def solo(t,desc,updated):
             edits.append(Edit(i,i+1,(units[i].replace(raw,updated,1),),key+' '+desc,t,cost(key)))
         if raw.startswith(OPEN):
-            for t,desc,updated in split_options(raw,cfg.get('allow_resize',False)):solo(t,desc,updated)
+            for t,desc,updated in split_options(raw,cfg.get('allow_resize',False),cfg.get('_flex',0)):solo(t,desc,updated)
         elif kind=='table':
             alt=compact_table(raw,tables.get(key))
             if alt:solo('列宽','紧凑列宽',alt)
@@ -287,12 +296,17 @@ def propose(text,objects,cfg,tables,env,labels,focus,report=None,trace=None):
             if match and len(SINGLE.findall(raw))==1:
                 width=float(match[2])
                 source=re.search(r'\\cquFigureSourceWidth\{'+re.escape(match[3])+r'\}\{([\d.]+)mm\}',raw)
-                actual=min(width,float(source[1])) if source else width
+                previous=FLEX.search(raw)
+                active=int(previous[1]) if previous else 0
+                level=max(active,cfg.get('_flex',0)) if source else 0
+                actual=min(width,float(source[1])*(100+active)/100) if source else width
                 o=objects[key]
                 mm=o.get('width_mm',actual)
-                # Only registered sources can be enlarged beyond the current width.
-                floor=max(120.,float(cfg.get('min_width_mm',120)))
-                ceiling=min(150.,float(source[1]) if source else actual)
+                floor=max(120.,float(cfg.get('min_width_mm',120)))*(100-level)/100
+                ceiling=min(150.,float(source[1])*(100+level)/100 if source else actual)
+                if level and ceiling<floor and ceiling>mm+.08 and width>=floor:
+                    updated=FLEX.sub('',raw).replace(match[0],r'\cquFigureFlex{'+str(level)+'}\n'+match[0])
+                    solo('单图微调',f'原宽受限图 {mm:.2f}→{ceiling:.2f} mm',updated)
                 targets=[]
                 if adaptive and o.get('image_bp',0)>0:
                     pitch=report.get('flow_line_bp',20.)
@@ -320,17 +334,20 @@ def propose(text,objects,cfg,tables,env,labels,focus,report=None,trace=None):
                 for val,typ in targets+[(mm-d,'单图微调') for d in (2,5,10,15,22)[:5 if adaptive else 2]]:
                     if ceiling<floor:continue
                     w=round(max(floor,min(ceiling,val)),4)
-                    if not floor<=w<=ceiling:continue
+                    if not floor<=w<=ceiling+1e-7:continue
                     if abs(w-mm)<.08 or w in seen_widths:continue
                     seen_widths.add(w)
                     tier='full' if w>=140 else 'medium'
                     new=r'\cqufigureimage{'+tier+'}{'+f'{w:.4f}'.rstrip('0').rstrip('.')+'mm}{'+match[3]+'}'
-                    solo(typ,f'{mm:.2f}→{w:g} mm',raw.replace(match[0],new))
+                    if source:
+                        use=next(v for v in (0,5,10) if w>=120*(100-v)/100 and w<=float(source[1])*(100+v)/100+1e-7)
+                        if use:new=r'\cquFigureFlex{'+str(use)+'}\n'+new
+                    solo(typ,f'{mm:.2f}→{w:g} mm',FLEX.sub('',raw).replace(match[0],new))
         if i+1 in meta and kind!=meta[i+1][1] and key in ref and ref[key]==ref.get(meta[i+1][0]):
             edits.append(Edit(i,i+2,(units[i+1],units[i]),key+' ↔ '+meta[i+1][0],'图表互换',cost(key)))
             pair=i if units[i].strip().startswith(OPEN) else i+1
             if adaptive and units[pair].strip().startswith(OPEN):
-                for typ,desc,alt in split_options(units[pair].strip(),cfg.get('allow_resize',False)):
+                for typ,desc,alt in split_options(units[pair].strip(),cfg.get('allow_resize',False),cfg.get('_flex',0)):
                     swapped=[units[i+1],units[i]]
                     swapped[1-(pair-i)]=alt
                     edits.append(Edit(i,i+2,tuple(swapped),key+' ↔ '+meta[i+1][0]+' '+desc,'互换并分排',cost(key)))
@@ -365,16 +382,6 @@ def propose(text,objects,cfg,tables,env,labels,focus,report=None,trace=None):
                     parts=[units[i]]+new if direction<0 else new+[units[i]]
                     edits.append(Edit(min(j,i),max(j,i)+1,tuple(parts),key+f' {j-i:+}块','按标题层级整段移动',cost(key)+abs(j-i)*.02))
                     if abs(j-i)>=10:break
-    if adaptive and focus:
-        # Let TeX try one less line on ordinary nearby prose. No forced break or glue.
-        for j,unit in enumerate(units):
-            para=unit.strip()
-            if len(para)<75 or not plain(para) or para.startswith('\\') or r'\looseness' in para:continue
-            near=[k for i,(k,_) in meta.items() if abs(i-j)<=2]
-            if not near:continue
-            key=min(near,key=cost)
-            edits.append(Edit(j,j+1,(unit.replace(para,SHORTER+para,1),),key+f' 段块 {j+1}',
-                              '自然断行',cost(key)))
     def render(batch):
         result=blocks.copy()
         for e in batch:result[2*e.start:2*e.stop:2]=e.replacement
@@ -411,7 +418,7 @@ def propose(text,objects,cfg,tables,env,labels,focus,report=None,trace=None):
             reserve=min(min(1.5,float(cfg.get('max_pages',1.5)))-objects[a].get('last_distance',1.5) for a in keys)
             if reserve>.08 and e.priority<-.15 and len(batch)<3 and all(e.start>=b.stop or e.stop<=b.start for b in batch):batch.append(e)
         if len(batch)>1:put(batch)
-        order=('实测调宽','图表互换','互换并分排','列宽','按标题层级整段移动','分排','单图微调','分排缩放','自然断行','表内行距')
+        order=('实测调宽','图表互换','互换并分排','列宽','按标题层级整段移动','分排','单图微调','分排缩放','表内行距')
         # Near the limit a swap can move a table before a paired figure.
         # Check complete row repartitions rather than just swapping existing pages.
         if any(o.get('last_distance',0)>cfg.get('max_pages',1.5) for o in objects.values()):
@@ -436,11 +443,6 @@ def propose(text,objects,cfg,tables,env,labels,focus,report=None,trace=None):
         if len(batch)==3:put([batch[0],batch[2]])
         for e in extra[:1]:put([e])
         for e in (alternates[:2]+fresh[4:6]+extra[1:]):put([e])
-        # Only prose can be reflowed. Figure captions are immutable.
-        for edit in queues.get('自然断行',[])[:2]:
-            sizes=queues.get('实测调宽',[])+queues.get('单图微调',[])
-            for size in [e for e in sizes if e.name.split()[0]==edit.name.split()[0]][:2]:
-                if edit.start!=size.start:put([edit,size])
         for e in (fresh+alternates+sorted(rest,key=lambda e:e.priority)):put([e])
         return result
     # Round robin across operations, preferring size-neutral edits.
@@ -473,9 +475,9 @@ def fingerprint(text,env,labels):
                 continue
         raw=re.sub(r'\\cquTablePitch\{1[789]bp\}\r?\n(?=\\begin\{tabular\})','',raw)
         m=env.fullmatch(raw)
-        if not m:body.append(raw.removeprefix(SHORTER));continue
+        if not m:body.append(raw);continue
         if m[1] in ('figure','figure*',PAIR):
-            figs.append(SINGLE.sub(lambda x:x[3],raw))
+            figs.append(SINGLE.sub(lambda x:x[3],FLEX.sub("",raw)))
         else:
             t=TABLE.fullmatch(raw)
             try:
@@ -556,38 +558,44 @@ def run(p,build,engine,environment,cfg,api):
                 local=dict(cfg,_table_locks=[k for k,v in settings.items() if isinstance(v,dict) and v.get('lock')],
                            _pitch_support=r'\newcommand{\cquTablePitch}' in (p/'cquthesis.sty').read_text(encoding='utf8'))
                 visited={digest(base.encode())};count=0;pending=False
-                while count<budget:
-                    near={v['page']:v['tail'] for v in current['tails'] if v['file']==key and exceeded(v)}
-                    chapter_objects={o['key']:o for o in current['objects'] if o['file']==key}
-                    bad=[msg for msg in current['issues'] if key in msg or any(msg.startswith(k+' ') for k in chapter_objects)]
-                    if not near and not bad:break
-                    plans=propose(base,chapter_objects,local,tables,api.ENV,api.LABEL,near,current,flow_trace[key])
-                    improved=False
-                    for name,text in plans:
-                        sig=digest(text.encode())
-                        if sig in visited:continue
-                        if count>=budget:pending=True;break
-                        visited.add(sig);title=key+' '+name
-                        if before!=fingerprint(text,api.ENV,api.LABEL):
-                            trials.append(dict(candidate=title,issues=['原文、图表内容或顺序不同']));continue
-                        count+=1
-                        print(f'{key} {count}/{budget} {name}',flush=True)
-                        (q/path).write_bytes(text.encode('utf8'))
-                        try:
-                            assemble(q,engine,environment,draft=True)
-                            test=api.audit(q,cfg);tried=True
-                            if len(test['paragraphs'])!=len(original['paragraphs']) or inventory(test)!=inventory(original):
-                                trials.append(dict(candidate=title,issues=['段落数、图表、编号或引用数改变']));continue
-                            record(title,test)
-                            added=set(test['issues'])-set(current['issues'])
-                            if (not added or len(test['issues'])<len(current['issues'])) and test['score']<current['score']:
-                                current=test;best[path]=text.encode('utf8');base=text
-                                selected.append(title);improved=True;break
-                        except (RuntimeError,ValueError,subprocess.TimeoutExpired) as e:
-                            trials.append(dict(candidate=title,issues=[str(e)]))
-                    (q/path).write_bytes(best[path])
-                    if not improved:break
-                if pending or (count==budget and any(v['file']==key and exceeded(v) for v in current['tails'])):limits.append(key)
+                # Each stage gets its own trial budget. Recompute from the original bounds.
+                maximum=cfg.get('max_flex_percent',10) if cfg.get('allow_resize') else 0
+                for level in (0,5,10):
+                    if level>maximum:break
+                    local['_flex']=level
+                    stop=count+budget
+                    while count<stop:
+                        near={v['page']:v['tail'] for v in current['tails'] if v['file']==key and exceeded(v)}
+                        chapter_objects={o['key']:o for o in current['objects'] if o['file']==key}
+                        bad=[msg for msg in current['issues'] if key in msg or any(msg.startswith(k+' ') for k in chapter_objects)]
+                        if not near and not bad:break
+                        plans=propose(base,chapter_objects,local,tables,api.ENV,api.LABEL,near,current,flow_trace[key])
+                        improved=False
+                        for name,text in plans:
+                            sig=digest(text.encode())
+                            if sig in visited:continue
+                            if count>=stop:pending=True;break
+                            visited.add(sig);title=key+' '+name
+                            if before!=fingerprint(text,api.ENV,api.LABEL):
+                                trials.append(dict(candidate=title,issues=['原文、图表内容或顺序不同']));continue
+                            count+=1
+                            print(f'{key} {count}/{stop} {level}% {name}',flush=True)
+                            (q/path).write_bytes(text.encode('utf8'))
+                            try:
+                                assemble(q,engine,environment,draft=True)
+                                test=api.audit(q,cfg);tried=True
+                                if len(test['paragraphs'])!=len(original['paragraphs']) or inventory(test)!=inventory(original):
+                                    trials.append(dict(candidate=title,issues=['段落数、图表、编号或引用数改变']));continue
+                                record(title,test)
+                                added=set(test['issues'])-set(current['issues'])
+                                if (not added or len(test['issues'])<len(current['issues'])) and test['score']<current['score']:
+                                    current=test;best[path]=text.encode('utf8');base=text
+                                    selected.append(title);improved=True;break
+                            except (RuntimeError,ValueError,subprocess.TimeoutExpired) as e:
+                                trials.append(dict(candidate=title,issues=[str(e)]))
+                        (q/path).write_bytes(best[path])
+                        if not improved:break
+                if (pending or count==stop) and any(v['file']==key and exceeded(v) for v in current['tails']):limits.append(key)
                 status.append(f'{key} 实测试排 {count} 组')
             changed={path:v for path,v in best.items() if source[path]!=v}
             if changed:

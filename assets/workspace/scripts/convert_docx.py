@@ -172,11 +172,13 @@ def figure_source(index: int, figure: dict) -> str:
     full_title = source_caption[start:].strip(" ：:、．.。")
     from image_fidelity import output_name
     images = [output_name(record) for record in segment["assets"]]
+    flex = layout.get("flex",0)
     if layout["kind"] == "pair":
         out = [
             r"\begin{cqupairedfigure}[H]"
             f"{{{layout['left_mm']:.6f}mm}}{{{layout['right_mm']:.6f}mm}}"
         ]
+        if flex:out[0]+=f"[{flex}]"
         for row, height in enumerate(layout["heights_mm"]):
             pair = []
             for offset in range(2):
@@ -194,6 +196,7 @@ def figure_source(index: int, figure: dict) -> str:
         from image_fidelity import width_limit
         out = [r"\begin{figure}[H]% cqu-auto", width_limit(segment["assets"][0], images[0]),
                r"\cqufigureimage" + f"{{{layout['kind']}}}{{{layout['width_mm']:.6f}mm}}{{{images[0]}}}"]
+        if flex:out.insert(1,r"\cquFigureFlex{"+str(flex)+"}")
         end = r"\end{figure}"
     out.extend((
         r"\cqufigurecaption{%s}{%s}{Migrated Word Figure}" %

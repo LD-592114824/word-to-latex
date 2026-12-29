@@ -65,7 +65,7 @@ def output_name(asset):
 
 
 def width_limit(asset, name):
-    if asset["raster_parts"] and asset["word_width_mm"]:
+    if asset["word_width_mm"]:
         return r"\cquFigureSourceWidth{%s}{%.6fmm}" % (name, asset["word_width_mm"])
     return "% Native vector artwork"
 
@@ -168,10 +168,11 @@ def measure(doc, names, line, data, a, cache):
               (fitz.Rect(s["bbox"]).br - fitz.Rect(s["bbox"]).tl)*0.5)]
     details = {"page":pg.number+1, "file":filename, "width_mm":round(w*25.4/72,3),
                "word_mm":a["word_width_mm"], "kind":a["kind"], "images":[]}
-    if a["raster_parts"] and not a["word_width_mm"]:
+    if not a["word_width_mm"]:
         raise ValueError("缺少 Word 原始显示宽度，无法比较有效 PPI")
-    if a["raster_parts"] and w*25.4/72 > a["word_width_mm"]+0.10:
-        raise ValueError("位图放大使有效 PPI 降低，请按 Word 实际宽度封顶")
+    details["flex_percent"]=a.get("flex_percent",0)
+    if w*25.4/72 > a["word_width_mm"]*(100+details["flex_percent"])/100+0.02:
+        raise ValueError("图宽超过原 Word 宽度及本图获准的弹性阈值")
     colors, masks = Counter(), Counter()
     for s in placed:
         key, alpha = actual(doc, s["xref"], sm.get(s["xref"]))
@@ -213,13 +214,21 @@ def audit(root):
     ledger = project / "main.cquimg"
     lines = ledger.read_text(encoding="utf8").splitlines() if ledger.exists() else []
     errors, details, cache = [], [], {}
+    import float_layout as fl
+    objects, _ = fl.scan(project)
+    columns = [c for obj in objects for c in obj.get("columns",[])]
+    if len(columns)!=len(assets):errors.append("图宽登记数与原稿不符")
+    for (_,asset),column in zip(assets,columns):
+        asset["flex_percent"]=column.get("flex",0)
+        if column.get("source_mm") is not None and abs(column["source_mm"]-(asset.get("word_width_mm") or 0))>.01:
+            errors.append("Word 原宽登记不符 "+asset["part"])
     if figures["unmatched_body_anchors"]:
         errors.append("存在未匹配的图源，请核对原稿锚点和题注")
     if len(assets) != len(lines):
         errors.append(f"Word 插图数 {len(assets)} 与实际模板记录数 {len(lines)} 不符，请使用新版插图宏并重新编译")
     with ZipFile(source) as archive, fitz.open(project / "main.pdf") as doc:
         names = doc.resolve_names()
-        for (num, a), line in zip(assets, lines):
+        for idx, ((num, a), line) in enumerate(zip(assets, lines)):
             try:
                 if a.get("problem"):
                     raise ValueError(a["problem"])
@@ -234,7 +243,7 @@ def audit(root):
         brief = ", ".join(sorted({str(min(x["ppi"])) for x in item["images"]})) or "矢量"
         metric = f"{brief} PPI" if item["images"] else "矢量"
         report.append(f"- 图 {item['number']}，PDF 第 {item['page']} 页，{item['kind']}，"
-                      f"Word 宽 {item['word_mm']} mm，成稿宽 {item['width_mm']} mm，{metric}")
+                      f"Word 宽 {item['word_mm']} mm，成稿宽 {item['width_mm']} mm，阈值 {item['flex_percent']}%，{metric}")
     report.extend(["",*(f"- 待处理 · {error}" for error in errors)])
     (build/"image_fidelity.md").write_text("\n".join(report)+"\n",encoding="utf8")
     if errors:

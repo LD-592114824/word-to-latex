@@ -5,6 +5,7 @@ import re
 import sys
 from pathlib import Path
 from thesis_dataset import validate_project
+from float_layout import spacing_issues
 from appendix_parts import FILES, blind_project, review_files
 
 
@@ -84,7 +85,10 @@ def validate(root):
     result["display_equation_spacing"] = {
         "blank_lines_before": blank_before_equations
     }
-    result["blocking"] = bool(blank_before_equations)
+    spacing = [msg for path,text in chapter_texts.items()
+               for msg in spacing_issues(text,path.name)]
+    result["prose_spacing_issues"] = spacing
+    result["blocking"] = bool(blank_before_equations or spacing)
     report = json.dumps(result, ensure_ascii=False, indent=2)
     (root / "build/structure_validation.json").write_text(
         report, encoding="utf-8"
@@ -93,6 +97,8 @@ def validate(root):
         "# 结构完整性检查\n\n```json\n" + report + "\n```\n",
         encoding="utf-8",
     )
+    if spacing:
+        raise RuntimeError("\n".join(spacing))
     if blank_before_equations:
         raise RuntimeError(
             "Blank source line before display equation: "

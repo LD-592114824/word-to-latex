@@ -78,6 +78,15 @@ def extract_assets(node, archive, relationships, word_text_width):
 
 
 def make_plan(segments):
+    for flex in (0,5,10):
+        try:
+            plan = _plan(segments,flex)
+            if flex:plan["flex"] = flex
+            return plan
+        except RedesignRequired:
+            if flex==10:raise
+
+def _plan(segments,flex):
     # A single Word picture remains one picture, including any artwork assembled inside it.
     assets = [asset for segment in segments for asset in segment["assets"]]
     count = len(assets)
@@ -88,20 +97,20 @@ def make_plan(segments):
     panels = [Panel(Fraction(*asset["aspect"]), asset["preferred_mm"] or
                     (BODY_WIDTH_MM if count == 1 else 65.0)) for asset in assets]
     if count == 1:
-        tier, width = select_single_width(panels[0], max_height_mm=242)
+        tier, width = select_single_width(panels[0], max_height_mm=242,flex=flex)
         return {"kind": tier, "width_mm": width}
     if any(len(segment["assets"]) % 2 for segment in segments):
         raise RedesignRequired("原稿续图在一对分图中间断开，需核对分图锚点并按完整行排版")
-    # Intersect the geometric constraints with every source's PPI limit.
+    # Intersect the geometric constraints with every source's registered width.
     from figure_layout import PAIR_GAP_MM
     available = BODY_WIDTH_MM
     for i in range(0, count, 2):
         pair_sum = panels[i].aspect + panels[i+1].aspect
         for j in (i, i+1):
             original = assets[j].get("word_width_mm")
-            if original and assets[j].get("raster_parts"):
-                available = min(available, PAIR_GAP_MM + original * float(pair_sum / panels[j].aspect))
-    plan = select_pair_grid(panels, available_mm=available)
+            if original:
+                available = min(available, PAIR_GAP_MM + original * (100+flex)/100 * float(pair_sum / panels[j].aspect))
+    plan = select_pair_grid(panels, available_mm=available,flex=flex)
     if max(plan.heights_mm) > 242:
         raise RedesignRequired("原比例下有一排分图高于正文可放置高度")
     return {"kind": "pair", "left_mm": plan.left_mm, "right_mm": plan.right_mm,

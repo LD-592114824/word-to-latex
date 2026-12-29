@@ -33,8 +33,9 @@ class PairPlan:
 
 
 def select_single_width(panel: Panel, available_mm: float = BODY_WIDTH_MM,
-                        max_height_mm: float | None = None) -> tuple[str, float]:
-    lower = max(MEDIUM_MIN_MM, panel.min_readable_mm)
+                        max_height_mm: float | None = None, *, flex: int = 0) -> tuple[str, float]:
+    if flex not in (0,5,10):raise ValueError("flex")
+    lower = max(MEDIUM_MIN_MM*(100-flex)/100, panel.min_readable_mm)
     upper = min(available_mm, BODY_WIDTH_MM)
     if max_height_mm is not None:
         upper = min(upper, max_height_mm * float(panel.aspect))
@@ -47,7 +48,9 @@ def select_single_width(panel: Panel, available_mm: float = BODY_WIDTH_MM,
     return ("full" if width >= FULL_MIN_MM else "medium", width)
 
 
-def select_pair_grid(panels: list[Panel], available_mm: float = BODY_WIDTH_MM) -> PairPlan:
+def select_pair_grid(panels: list[Panel], available_mm: float = BODY_WIDTH_MM, *, flex: int = 0) -> PairPlan:
+    if flex not in (0,5,10):raise ValueError("flex")
+    low,high = PANEL_MIN_MM*(100-flex)/100,PANEL_MAX_MM*(100+flex)/100
     if len(panels) < 2 or len(panels) % 2:
         raise RedesignRequired(f"分图共 {len(panels)} 幅，左右配对要求偶数幅")
     rows = list(zip(panels[::2], panels[1::2], strict=True))
@@ -58,18 +61,18 @@ def select_pair_grid(panels: list[Panel], available_mm: float = BODY_WIDTH_MM) -
     # area. Equal heights and the original aspect ratios determine those shares.
     shares = [left.aspect / (left.aspect + right.aspect) for left, right in rows]
     lower = max(
-        max(max(PANEL_MIN_MM, left.min_readable_mm) / float(share),
-            max(PANEL_MIN_MM, right.min_readable_mm) / float(1 - share))
+        max(max(low, left.min_readable_mm) / float(share),
+            max(low, right.min_readable_mm) / float(1 - share))
         for (left, right), share in zip(rows, shares, strict=True)
     )
     row_limit = min(available_mm, BODY_WIDTH_MM)
     upper = min(row_limit - PAIR_GAP_MM,
-                PANEL_MAX_MM / float(max(max(shares), 1 - min(shares))))
+                high / float(max(max(shares), 1 - min(shares))))
     if lower > upper + 1e-9:
         raise RedesignRequired(
             f"保持原比例和同行等高时，所需最小整排宽度为 {lower + PAIR_GAP_MM:.3f} mm，"
             f"宽度上限为 {upper + PAIR_GAP_MM:.3f} mm。"
-            f"请重新构图以满足双列每幅 60–75 mm、间距 6 mm 和版心上限 {row_limit:g} mm"
+            f"请重新构图以满足双列每幅 {low:g}–{high:g} mm、间距 6 mm 和版心上限 {row_limit:g} mm"
         )
 
     # The two inner edges move by the same amount. The range, rather than

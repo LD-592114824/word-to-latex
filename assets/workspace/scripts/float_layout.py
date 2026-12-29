@@ -17,25 +17,38 @@ def chapters(p):
     files = [p/(s.removesuffix('.tex')+'.tex') for s in re.findall(r'(?m)^\s*\\(?:include|input)\{(contents/chapter[^}]*)\}',main)]
     return files or sorted((p/'contents').glob('chapter*.tex')) or [p/'main.tex']
 
-def single_band(tier,mm):
-    return (tier=='medium' and 120<=mm<140) or (tier=='full' and 140<=mm<=150)
+def single_band(tier,mm,flex=0):
+    if flex not in (0,5,10) or mm>150:return False
+    if tier=='medium':
+        return 120*(100-flex)/100<=mm and (mm<140 if not flex else mm<=140*(100+flex)/100)
+    return tier=='full' and 140*(100-flex)/100<=mm
 
 def figure_columns(block,key,issues):
     """Read the column before TeX applies a registered source width."""
     result=[]
+    marks=search.FLEX.findall(block)
+    if len(marks)!=block.count(r'\cquFigureFlex') or len(marks)>1:
+        issues.append(key+' 每幅图只允许一个 0、5 或 10 的局部阈值')
+    flex=int(marks[0]) if marks else 0
     if block.startswith(r'\begin{cqupairedfigure}'):
         m=search.HEAD.match(block)
         if not m:
             issues.append(key+' 无法识别双列栏宽，请按模板使用 mm');return []
-        left,right=map(float,m.groups())
-        if not (60<=left<=75 and 60<=right<=75 and left+right<=144.000001):
-            issues.append(key+' 双列每幅须为 60–75 mm，含 6 mm 间距整排不得超过 150 mm')
-        return [dict(tier='pair',column_mm=w) for _ in range(block.count(search.ROW)) for w in (left,right)]
+        left,right=map(float,m.groups()[:2])
+        if marks or block[m.end():].lstrip().startswith('['):
+            issues.append(key+' 双列阈值只能写在两栏宽之后，取 [0]、[5] 或 [10]')
+        flex=int(m[3] or 0)
+        lo,hi=60*(100-flex)/100,75*(100+flex)/100
+        if not (lo<=left<=hi and lo<=right<=hi and left+right<=144.000001):
+            issues.append(key+' 双列超出许可范围，含 6 mm 间距整排不得超过 150 mm')
+        return [dict(tier='pair',column_mm=w,flex=flex) for _ in range(block.count(search.ROW)) for w in (left,right)]
     for m in search.SINGLE.finditer(block):
         tier,num,name=m.groups();mm=float(num)
-        if not single_band(tier,mm):issues.append(f'{key} {tier} 栏宽 {num} mm 超出该档范围')
+        if not single_band(tier,mm,flex):issues.append(f'{key} {tier} 栏宽 {num} mm 超出该档范围')
         cap=re.search(r'\\cquFigureSourceWidth\{'+re.escape(name)+r'\}\{([\d.]+)mm\}',block)
-        result.append(dict(tier=tier,column_mm=mm,source_mm=float(cap[1]) if cap else None,filename=name))
+        if flex and (not cap or search.FLEX.search(block).start()>m.start()):
+            issues.append(key+' 弹性单图须在图前登记真实 Word 宽度和阈值')
+        result.append(dict(tier=tier,column_mm=mm,flex=flex,source_mm=float(cap[1]) if cap else None,filename=name))
     if len(result)!=block.count(r'\cqufigureimage'):
         issues.append(key+' 单图仅支持 medium [120,140) mm 和 full [140,150] mm，请核对档位与尺寸')
     return result
@@ -54,16 +67,16 @@ def check_widths(objects,lines,issues):
             box=boxes.get(obj['first_image']+offset)
             if box is None:
                 issues.append(key+' 缺少 main.cquimg 实测图宽，请重新编译');continue
-            mm,h,name=box
+            mm,h,name=box;flex=col.get('flex',0)
             col.update(actual_mm=mm)
             if col['tier']=='pair':
-                if not 60-.02<=mm<=75+.02:issues.append(key+' 分图实测宽度越界')
+                if not 60*(100-flex)/100-.02<=mm<=75*(100+flex)/100+.02:issues.append(key+' 分图实测宽度越界')
                 if offset%2:
                     total=cols[offset-1].get('actual_mm',0)+mm
                     if total>144.02:issues.append(key+' 分图实测总宽含间距超过 150 mm')
             else:
                 target=col['column_mm']
-                if col['source_mm'] is not None:target=min(target,col['source_mm'])
+                if col['source_mm'] is not None:target=min(target,col['source_mm']*(100+flex)/100)
                 if name!=col['filename'] or mm<=0 or abs(target-mm)>.02:
                     issues.append(key+' 图源、登记宽度或实际排印尺寸不符')
                 if obj['count']==1:obj.update(width_mm=mm,image_bp=h)
@@ -99,11 +112,39 @@ def caption_issues(raw,key):
         return [key+' 图题格式固定，中英文各自连续自动折行，不得手动分行、装箱或修改格式']
     return []
 
+# Detect local overrides in prose. Do not interpret examples or math as prose.
+_NONPROSE = re.compile(
+    r'\\begin\{(verbatim\*?|lstlisting|minted|cqulisting|cqulonglisting|'
+    r'equation\*?|cquequation|align\*?|gather\*?|displaymath|math)\}.*?\\end\{\1\}'
+    r'|\\verb\*?([^\s\w]).*?\2|\\\(.*?\\\)|\\\[.*?\\\]'
+    r'|(?<!\\)\$\$.*?(?<!\\)\$\$|(?<!\\)\$[^\n$]*?(?<!\\)\$',re.S)
+_SPACING_OVERRIDE = re.compile(
+    r'\\(?:looseness|tolerance|pretolerance|spaceskip|xspaceskip|CJKglue|CJKecglue|'
+    r'kanjiskip|xkanjiskip|ziju|CJKspace|textls|lsstyle|SetTracking)\b'
+    r'|\\(?:addfontfeatures?|addCJKfontfeatures?|xeCJKsetup|microtypesetup)\s*\{'
+    r'[^{}]*(?:LetterSpace|WordSpace|CJKglue|CJKecglue|tracking)\s*=')
+def spacing_issues(source,filename):
+    """Check common TeX controls. Complex macros still need visual review."""
+    def mask(m):
+        return re.sub(r'[^\n]', ' ',m[0])
+    clean=re.sub(r'(?<!\\)%[^\n]*',mask,source)
+    clean=_NONPROSE.sub(mask,clean)
+    clean=ENV.sub(mask,clean)
+    out=[]
+    if re.search(r'\\mbox\s*\{[^{}\n]*\\ref\{[^}]+\}[^{}\n]*\\ref\{',clean):
+        out.append(filename+' 禁止将相邻引用装箱调页')
+    for m in _SPACING_OVERRIDE.finditer(clean):
+        line=clean.count('\n',0,m.start())+1
+        out.append(f'{filename}:{line} 正文字距或断行覆盖 {m[0]}，请恢复模板自然断行')
+    return out
+
 def scan(p):
     objects=[]; issues=[]; offset=0; refs={}; seq=0
     for f in chapters(p):
+        issues.extend(spacing_issues(f.read_text(encoding='utf-8-sig'),f.name))
         text=re.sub(r'(?<!\\)%[^\n]*','',f.read_text(encoding='utf-8-sig'))
         body=ENV.sub(lambda m:' '*len(m[0]), text)
+        if r'\cquFigureFlex' in body:issues.append(f'{f.name} 图宽阈值必须在图环境内局部设置')
         if re.search(r'\\captionsetup\s*(?:\[\s*(?:sub)?figure\s*\]|\{)',body):
             issues.append(f'{f.name} 禁止在正文覆盖模板的图题样式')
         for raw in re.finditer(r'([图表])[\s~]*(\d+(?:\.\d+)+)',body):
@@ -130,6 +171,8 @@ def scan(p):
                 issues.extend(caption_issues(m[0],key or (objects[-1]['key'] if objects else f.name)))
             cols=figure_columns(m[0],key or (objects[-1]['key'] if objects else f.name),issues) if kind=='figure' else []
             if r'\cquContinuePairedFigure' in m[3] and objects and objects[-1]['type']=='figure':
+                if cols and objects[-1]['columns'] and cols[0]['flex']!=objects[-1]['columns'][0]['flex']:
+                    issues.append(objects[-1]['key']+' 续图必须沿用相同阈值')
                 objects[-1]['columns'].extend(cols)
                 objects[-1]['count']+=n;offset+=n;continue
             if not key:
@@ -178,6 +221,9 @@ def visible_bottom(page,top,height):
 def audit(p, config=None, *, file=None, mapping=None):
     p=Path(p);cfg=config or {};limit=min(1.5,float(cfg.get('max_pages',1.5)))
     objects,issues=scan(p)
+    for o in objects:
+        if any(c['flex']>cfg.get('max_flex_percent',10) for c in o['columns']):
+            issues.append(o['key']+' 图宽例外超过当前配置')
     labels={}
     for f in [p/'main.aux',*(p/'contents').glob('*.aux')]:
         if f.is_file():
@@ -350,12 +396,12 @@ def write_report(r,build):
         state=('待复核' if not sec or not at else '越界' if o.get('outside_scope') else
                '进入所属下级' if o.get('in_descendant') else '同节' if at==[sec] else '表格另计')
         lines.append('|'+o['key']+'|'+sec.partition('.')[2]+'|'+'、'.join(v.partition('.')[2] for v in at)+'|'+state+'|')
-    lines+=['','## 图宽核验（mm）','','|对象|档位|栏宽|登记上限|实测图宽|','|---|---|---:|---:|---:|']
+    lines+=['','## 图宽核验（mm）','','|对象|档位|栏宽|原登记宽|阈值|实测图宽|','|---|---|---:|---:|---:|---:|']
     for obj in r['objects']:
         for j,c in enumerate(obj.get('columns',[]),1):
             name=obj['key']+(f' / {j}' if obj['count']>1 else '')
             actual=f"{c['actual_mm']:.4f}" if 'actual_mm' in c else '缺测'
-            lines.append(f"|{name}|{c['tier']}|{c['column_mm']:g}|{c.get('source_mm') or '—'}|{actual}|")
+            lines.append(f"|{name}|{c['tier']}|{c['column_mm']:g}|{c.get('source_mm') or '—'}|{c['flex']}%|{actual}|")
     crossed=[o['key'] for o in r['objects'] if o.get('cross_section')]
     lines+=['','同章跨二级标题的表格 '+('、'.join(crossed) or '无'),'','## 待核实',*['- '+x for x in r['issues']],
             '',f"## 正文页尾余量（上限一行，即 {r['flow_line_bp']:g} bp，章末另计）",
@@ -391,6 +437,9 @@ def options(p, config=None):
     cfg.pop('paragraph_window',None) # legacy fixed windows must not cap adaptive moves
     if cfg.get('mode','bounded') not in ('bounded','locked','audit'):raise ValueError('layout_policy.mode')
     for key in ('ideal_fraction','normal_fraction','warn_fraction'):cfg.pop(key,None)
+    cfg.setdefault('max_flex_percent',10)
+    if type(cfg['max_flex_percent']) is not int or cfg['max_flex_percent'] not in (0,5,10):
+        raise ValueError('max_flex_percent 应为 0、5 或 10')
     cfg.setdefault('allow_resize',True)
     cfg.setdefault('figure_scope','subtree')
     if cfg['figure_scope']!='subtree':raise ValueError('figure_scope 须为 subtree')

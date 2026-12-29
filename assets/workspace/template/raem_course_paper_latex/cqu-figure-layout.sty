@@ -35,6 +35,14 @@
     \cqu@figureerror{Figure width exceeds its permitted range}%
   \fi
 }
+% 原档优先，只有本图局部显式选择 5 或 10 时才启用相应阈值。均从原始边界计算。
+\newcommand{\cqu@flexlevel}{0}
+\newcommand{\cquFigureFlex}[1]{%
+  \ifstrequal{#1}{0}{}{\ifstrequal{#1}{5}{}{\ifstrequal{#1}{10}{}{%
+    \cqu@figureerror{Use 0, 5 or 10 for the figure width allowance}}}}%
+  \def\cqu@flexlevel{#1}}
+\newcommand{\cqu@flexmin}[1]{\dimexpr#1*(100-\cqu@flexlevel)/100\relax}
+\newcommand{\cqu@flexmax}[1]{\dimexpr#1*(100+\cqu@flexlevel)/100\relax}
 % 图源按原像素/矢量嵌入。单图可登记 Word 实际宽度作为上限。
 % 版式检查仍作用于整图栏位，位图在栏内居中。分图按原配对几何校验。
 \newcommand{\cquFigureSourceWidth}[2]{\csdef{cqu@sourcewidth@#1}{#2}}
@@ -52,8 +60,8 @@
   \endgroup}
 \newcommand{\cqu@singlegraphic}[1]{%
   \ifcsdef{cqu@sourcewidth@#1}{%
-    \ifdim\csuse{cqu@sourcewidth@#1}<\cqu@figureleft
-      \cqu@figureleft=\csuse{cqu@sourcewidth@#1}\relax
+    \ifdim\cqu@flexmax{\csuse{cqu@sourcewidth@#1}}<\cqu@figureleft
+      \cqu@figureleft=\cqu@flexmax{\csuse{cqu@sourcewidth@#1}}
     \fi}{}%
   \cqu@sourcegraphic{width=\cqu@figureleft}{#1}}
 \NewDocumentCommand{\cqufigureimage}{m m m}{%
@@ -62,22 +70,24 @@
   % Check the requested column before applying the registered source cap.
   % Nominal single-image dimensions are exact. Tolerance is for measured pairs.
   \ifstrequal{#1}{medium}{%
-    \ifdim\cqu@figureleft<120mm
-      \cqu@figureerror{The medium figure range starts at 120mm}%
+    \ifdim\cqu@figureleft<\cqu@flexmin{120mm}
+      \cqu@figureerror{Below the permitted medium width}%
     \fi
-    \ifdim\cqu@figureleft<140mm\else
-      \cqu@figureerror{The medium figure range ends before 140mm}%
+    \ifnum\cqu@flexlevel=0\relax
+      \ifdim\cqu@figureleft<140mm\else\cqu@figureerror{Use full at 140mm or more}\fi
+    \else
+      \ifdim\cqu@figureleft>\cqu@flexmax{140mm}
+        \cqu@figureerror{Above the permitted medium width}%
+      \fi
     \fi
   }{%
     \ifstrequal{#1}{full}{%
-      \ifdim\cqu@figureleft<140mm
-        \cqu@figureerror{The full figure range starts at 140mm}%
-      \fi
-      \ifdim\cqu@figureleft>150mm
-        \cqu@figureerror{The full figure range ends at 150mm}%
+      \ifdim\cqu@figureleft<\cqu@flexmin{140mm}
+        \cqu@figureerror{Below the permitted full width}%
       \fi
     }{\cqu@figureerror{Unknown figure width tier #1. Use medium or full}}%
   }%
+  \ifdim\cqu@figureleft>150mm\relax\cqu@figureerror{Above 150mm}\fi
   \ifdim\cqu@figureleft>\linewidth
     \cqu@figureerror{The figure column exceeds the current line width}%
   \fi
@@ -85,12 +95,13 @@
   \endgroup
 }
 % 每段续图重复同一对列参考宽度。每调用一次 \cqufigurepairrow 生成一对分图。
-\NewDocumentEnvironment{cqupairedfigure}{O{H} m m}{%
+\NewDocumentEnvironment{cqupairedfigure}{O{H} m m O{0}}{%
   \begin{cqusubfigurefigure}[#1]%
+  \cquFigureFlex{#4}%
   \cqu@figureleft=#2\relax
   \cqu@figureright=#3\relax
-  \cqu@checkfigurebound{\cqu@figureleft}{60mm}{75mm}%
-  \cqu@checkfigurebound{\cqu@figureright}{60mm}{75mm}%
+  \cqu@checkfigurebound{\cqu@figureleft}{\cqu@flexmin{60mm}}{\cqu@flexmax{75mm}}%
+  \cqu@checkfigurebound{\cqu@figureright}{\cqu@flexmin{60mm}}{\cqu@flexmax{75mm}}%
   \cqu@checkfigurebound{\dimexpr\cqu@figureleft+\cqu@figureright+\cquFigureGap\relax}{0pt}{150mm}%
   \cqu@checkfigurebound{\dimexpr\cqu@figureleft+\cqu@figureright+\cquFigureGap\relax}{0pt}{\linewidth}%
   \cqu@figurerows=0\relax
@@ -156,8 +167,8 @@
 \NewDocumentCommand{\cqufigurepairrow}{m m +m m +m}{%
   \sbox{\cqu@figureleftbox}{\cqu@sourcegraphic{height=#1}{#2}}%
   \sbox{\cqu@figurerightbox}{\cqu@sourcegraphic{height=#1}{#4}}%
-  \cqu@checkfigurebound{\wd\cqu@figureleftbox}{60mm}{75mm}%
-  \cqu@checkfigurebound{\wd\cqu@figurerightbox}{60mm}{75mm}%
+  \cqu@checkfigurebound{\wd\cqu@figureleftbox}{\cqu@flexmin{60mm}}{\cqu@flexmax{75mm}}%
+  \cqu@checkfigurebound{\wd\cqu@figurerightbox}{\cqu@flexmin{60mm}}{\cqu@flexmax{75mm}}%
   \cqu@inneredge=\dimexpr(\wd\cqu@figureleftbox-\wd\cqu@figurerightbox)/2\relax
   \cqu@outeredge=\dimexpr(\wd\cqu@figureleftbox+\wd\cqu@figurerightbox)/2\relax
   \cqu@checkfiguredrift{\cqu@inneredge}{\cqu@mininneredge}{\cqu@maxinneredge}%
