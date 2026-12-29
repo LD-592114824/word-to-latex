@@ -1,0 +1,19 @@
+layout_policy:
+  mode: bounded
+  max_pages: 1.5
+  # Interior pages only. Match the actual body pitch in bp.
+  line_bp: 20
+  # A figure may only stay in its first citation heading or its descendants.
+  figure_scope: subtree
+  # Tables keep their previous placement policy.
+  allow_cross_section: true
+  # Single columns: medium [120,140) mm, full [140,150] mm. Source caps apply inside.
+  min_width_mm: 120
+  allow_table_pitch: true
+  # No fixed paragraph cap when PDF anchors are available.
+  fallback_paragraphs: 3
+  max_trials_per_chapter: 24
+  # Keep aspect ratio, source pixels and text area bounds.
+  allow_resize: true
+  allow_legacy_h: false
+  locked: []

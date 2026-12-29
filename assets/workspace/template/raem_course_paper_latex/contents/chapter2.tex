@@ -5,7 +5,7 @@
 
 RAEM 方法的输入包括车载 LiDAR 点云、车辆里程计/位姿估计、车速和转角信息，输出为局部数字高程图以及沿左右轮预测轨迹的道路高程剖面。其基本流程可概括为四个步骤：第一，将 LiDAR 点云从传感器坐标系转换到地图坐标系，并补偿车辆姿态变化；第二，对点云进行局部分割，区分地面点、非地面障碍物和悬空障碍物；第三，基于点云高程噪声模型和最大似然估计构建 DEM，并依据局部高程方差执行四叉树自适应分辨率优化；第四，利用车辆运动学模型预测未来轮迹，并在轮胎接触宽度范围内对 DEM 单元进行加权，得到可用于悬架控制的道路预瞄高程序列。
 
-\begin{figure}[htbp]
+\begin{figure}[H]% cqu-auto
 \centering
 \cqufigureimage{medium}{120mm}{raem_framework.png}
 \cqufigurecaption{RAEM 道路预瞄系统总体框架图}{RAEM 道路预瞄系统总体框架图}{Overall framework of the RAEM road surface preview system}

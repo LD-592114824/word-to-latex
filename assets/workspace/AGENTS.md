@@ -7,3 +7,17 @@ At the start, confirm the requested course-paper or thesis format, degree and tr
 The copied template governs formatting. Preserve its effective layout settings, including heading spacing, line spacing, page geometry, and pagination. Let content paginate naturally. Do not override those settings to fit a chapter on one page, reduce the page count, or improve appearance. Apply requested formatting changes to the generated project only within the user's explicit scope.
 
 Before delivery, confirm the rendered graduate PDF applies the 2023 formatting rules, including count from the abstract, duplex right-page chapter starts, bibliography links and one appendix chapter with lettered sections. Check the cover and declaration against the manuscript's submission profile. Report failed validation or compilation as failed.
+
+## 正文图表就近排版与交付核验
+
+- 同页上下相邻的两块独立图表共用一行固定空白（20 bp）。图接图、图接表、表接图和表接表都适用。两侧间距只计一次，页底对齐时不得拉伸或压缩这段空白。跨页时页末和页首不另补这行。同一组图内的分图、续图、表内行、题注和本体仍按各自规则排版。使用模板的相邻间距处理，禁止用空段或手写垂直间距补齐。编译后核对相邻对象的外框，表接图时从表格底线下缘量至下一图的图像框上缘。
+
+- 原文自然段是移动边界。可正常跨页，严禁在段内、跨页的上下半段之间或引出句与其公式之间插入图片、表格、分图或题注。先比对原稿段落，不能用空行、\par、拆句或改文字伪造边界。图表前后各留一个空行，优先放在首次引用段末之后。单图用 figure[H]，组合图用 cqupairedfigure[H]，普通表用 cqutable[H]，跨页表用 cqulongtable。图表都应独立成块。保留原正文、段序、公式、图源、题注、编号与表格数据。
+- 正文每章内部页从版心下缘到最下方可见内容最多留一行，研究生论文为 20 bp。其他格式的 line_bp 按该稿实际正文基线距配置。章末页允许自然留白，单页章按章末页处理。封面、前置页、文献、附录、空白背页、页眉、页脚和规定页边距不计入。按原图编译的最终 PDF 逐页验收，未舍入值超一行须复排。
+- 从正文首次引用基线量到图像框或中文表题上缘。距离等于物理页差加纵向坐标差除以版心高度，每个对象和每排分图均须在 0 至 1.5 页内（含端点）。以图在正文中首次引用时所在的最深标题为界，图及其所有分图、续图与题注只能在该标题及其下级范围内的完整段落之间排放。二级标题 3.1 直属的图可进入 3.1.1 或 3.1.2，不能进入 3.2。三级标题 3.1.1 直属的图必须在下一个同级或更高层级标题之前排完，不得进入 3.1.2。按标题在页内的实际位置判断，后续引用不能改变归属。表格沿用原有同章规则。不得跨章、越过首引、改用后续引用、隔断标题与首段、插在段内或引出句与公式之间。同页相邻独立图表共用固定一行，跨页不补空行。
+- 运行 compile 或 all，实测版心、段界、图幅、表高、题注和首引余量。尝试整段移动、相邻两至三个对象联合移动、同段首引的图表互换，保留同类编号顺序。组合图可把换序与整排重分组合试，每排共用整组首引，末排与唯一总图题同页。每轮按新 PDF 重新计算可用空间。先满足段落完整性、首引和版心，再比较超一行页数和超额行数，最后比较总页数与总余量。
+- 单图只用 2/3 版（medium，120 mm 至不足 140 mm）或全版（full，140–150 mm）。双列半版每幅 60–75 mm，固定间距 6 mm，整排不超过 150 mm 和实际版心，等宽时每幅至多 72 mm。保持原图比例与清晰度。栏宽与图像实宽分开核验，受原稿宽度限制的图在合规栏内按原宽居中。不得缩小栏位、伪造图源宽度、补白、拆图或把单图当半版来填页。
+- 先按完整段落移动图表，再按实测空缺尝试档内放大、缩小或切换合法档位，并将移动与调宽联合试排。
+- 图题样式固定，禁止参与调页。中文、英文各自为连续自然段，按模板栏宽自动折行。单行居中，多行两端对齐、末行居中。图内已有 (a)、(b) 等标号时，说明随主图题连续排印。保留文字、标点、顺序和索引短题。不得按标号拆行、手动断行、逐行居中、局部装箱或改变字号、行距、题宽与图题间距。独立双列分图仍在各自图下排原分图题，保持原模板样式。
+- 必要时用 \looseness=-1 让 TeX 在正常容差内尝试少排一行，复查页首孤字和页尾断行。正文不得插手动换行。优先保持表格原行距。普通表先试安全的列宽组合，再试局部 19、18、17 bp 表内行距，保留字号、数据、表头和边框。不得拉伸正文行距、减小正文字号、改变页边距、插空段、负间距或拆段来达标。
+- 复核 build/float_layout.md、float_layout.json、flow_candidates.json、whitespace_review.md。超标时继续检查邻近对象，扩展未测候选，必要时在副本中人工调节并重编译。不得把达到试排预算当作无解。原图重编译后复核目录、索引、图像、正文与段落标记。超一行、段内插图表、跨章、超距或缺引用的稿件保留复核记录，列明具体页码，不标作达标。

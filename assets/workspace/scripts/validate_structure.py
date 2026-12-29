@@ -44,7 +44,7 @@ def validate(root):
         "appendix_tables": {"word": len(appendix.get('tables', [])), "latex": app_count},
         "figures": {
             "word": manifest["objects"]["figures"],
-            "latex": len(re.findall(r"\\includegraphics", texts)),
+            "latex": len(re.findall(r"\\(?:includegraphics|cqufigureimage)\b", texts)) + 2*len(re.findall(r"\\cqufigurepairrow\b", texts)),
         },
         "citations": {
             "word": manifest["references"]["in_text_citations"],

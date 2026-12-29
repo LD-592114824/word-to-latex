@@ -69,7 +69,7 @@ def select_pair_grid(panels: list[Panel], available_mm: float = BODY_WIDTH_MM) -
         raise RedesignRequired(
             f"保持原比例和同行等高时，所需最小整排宽度为 {lower + PAIR_GAP_MM:.3f} mm，"
             f"宽度上限为 {upper + PAIR_GAP_MM:.3f} mm。"
-            f"请重新构图以满足单图 60–75 mm、间距 6 mm 和版心上限 {row_limit:g} mm"
+            f"请重新构图以满足双列每幅 60–75 mm、间距 6 mm 和版心上限 {row_limit:g} mm"
         )
 
     # The two inner edges move by the same amount. The range, rather than

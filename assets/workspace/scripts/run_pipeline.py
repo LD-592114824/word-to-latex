@@ -32,7 +32,7 @@ def main():
     if stage in ("convert","all"): convert(root, profile=profile)
     if stage in ("validate","all"): validate(root)
     if stage in ("compile","all"):
-        r,v=compile_project(root/"output/project",build)
+        r,v=compile_project(root/"output/project",build,root/a.config)
         if r[-1]["returncode"] or v["blocking"]: raise SystemExit("Compilation validation failed; see build/latex_validation.md")
     if stage in ("render","all"):
         pdf=root/"output/project/main.pdf"
@@ -50,8 +50,12 @@ def main():
             if any(r"\cquEnableFigureReviewDraft" in line or r"\cqufigureredesignnote" in line
                    for line in active):
                 raise SystemExit("仍有插图待重新构图。可保留复核 PDF，正式打包前请处置所有待办图组。")
+        from float_layout import gate
+        gate(project,build,root/a.config)
         from image_fidelity import audit
         audit(root)
+        for name in ("float_layout.md","float_layout.json","whitespace_review.md","flow_candidates.json"):
+            if (build/name).is_file():shutil.copy2(build/name,out/name)
         shutil.copy2(out/"project/main.pdf",out/"migrated_paper.pdf"); shutil.make_archive(str(out/"migrated_latex_project"),"zip",out,"project")
     (build/"implementation_report.md").write_text("# 实施报告\n\n已实现：Word OOXML 预检、保守语义迁移、模板副本构建、编译与日志检查、PDF 渲染、结构校验和项目打包。\n\n限制：复杂 OMML、Word 浮动文本框、图片裁剪与图题、复杂表格和参考文献条目需人工复核；系统会在报告中保留差异而不静默删除。\n",encoding="utf-8")
 if __name__=="__main__": main()

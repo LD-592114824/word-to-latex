@@ -264,7 +264,7 @@ def make_project(root: Path, profile: PaperProfile, title_tex: str = '',
                               or src.name.startswith('LICENSE')
                               or src.name in {'.latexmkrc', 'README_FORMAT_PROFILES.md',
                                               'README_THESIS_COMPONENTS.md', 'README_SUBFIGURE_GRID_TEMPLATE.md',
-                                              'README_EQUATION_SPACING.md', 'README_ENUM_LABEL_SPACING_UPDATE.md'}):
+                                              'README_EQUATION_SPACING.md', 'README_ENUM_LABEL_SPACING_UPDATE.md', 'README_FLOAT_LAYOUT.md', 'layout-policy.yaml', 'README_TABLE_TEMPLATE.md'}):
             shutil.copy2(src, project)
     shutil.copy2(root / 'runtime/ctexopts.cfg', project)
     if profile.is_thesis:
@@ -284,6 +284,9 @@ def make_project(root: Path, profile: PaperProfile, title_tex: str = '',
     shutil.copytree(template / 'examples/components', project / 'examples/components')
     (project / 'tools').mkdir()
     shutil.copy2(root / 'scripts/sort_abbreviations.py', project / 'tools')
+    shutil.copy2(root / 'scripts/table_layout.py', project / 'tools')
+    shutil.copy2(root / 'scripts/float_layout.py', project / 'tools')
+    shutil.copy2(root / 'scripts/layout_search.py', project / 'tools')
 
     refs = root / 'input/references.bib'
     if refs.is_file():

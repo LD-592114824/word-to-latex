@@ -45,14 +45,37 @@ description: Migrate a Word manuscript to a Chongqing University course paper or
 - 独立公式用 [分层公式间距](assets/workspace/template/raem_course_paper_latex/README_EQUATION_SPACING.md)。同页正文与公式盒上下净空各 10 磅，连续独立公式盒之间仅留一次 12 磅。正文仍按 20 磅基线排。续行和连等推导按 18 磅基线、至少 3 磅净空，共用编号的不同成员和分段函数各行按 20 磅基线、至少 4 磅净空。高分式、根号、求和等按行盒实际高度局部撑开。同构行用 `\cqumathsystem*` 或 `\cqumathaligned*[c]` 统一高度与深度。混合方程组用续行标记区分行间关系。主分式用显示样式，保留上下标和嵌套层级，清除手调行距及压缩。标题、图表、跨页按各自规则处理。
 - 行内、行间、图表题注、表格、伪代码和附录的数学内容均保留 LaTeX 数学模式，以 Times New Roman（新罗马）排变量、数字与支持的数学符号。变量按数学语义用斜体，数字、函数名、单位用正体，保留向量、矩阵的粗体和专用字母表。禁止用普通文本或图片代替公式。缺字体应明确报告。对新罗马不支持的符号、可伸缩定界符、根号或带上下限的大运算符使用专用数学字形，保留数学间距和上下标，交付时说明实际回退。
 - 编译至交叉引用稳定，核对 PDF 内嵌字体、缺字和越界，测量普通行及高公式的基线距、相邻块和正文的盒间净空，另查实际可见留白。逐项比对编号、右侧位置、续行运算符横坐标和大括号，不能用编号基线代替组内首末行。
-- 图题按文字基线核对。最后一排最低的子图题注末行到中文总图题首行、中文总图题末行到英文总图题首行，均为模板的 20 pt 基线距。换行时按相邻基线量，续图同样处理。新稿组合图用 `cqupairedfigure`。确需用 `minipage` 保留子图尺寸或原标号时，子图标注用 `\cqufigurecaptionfont`，末尾以 `\strut\par` 结束，在最后一排标注之后、`\bicaption` 之前调用 `\cqufigurecaptionboundary`。这一要求适用于可排版文字题注。
+- 图题按文字基线核对。最后一排最低的子图题注末行到中文总图题首行、中文总图题末行到英文总图题首行，均为模板的 20 pt 基线距。换行时按相邻基线量。仅在实际排印总图题的分段核对此间距。新稿组合图用 `cqupairedfigure`。确需用 `minipage` 保留子图尺寸或原标号时，子图标注用 `\cqufigurecaptionfont`，末尾以 `\strut\par` 结束，在最后一排标注之后、`\bicaption` 之前调用 `\cqufigurecaptionboundary`。这一要求适用于可排版文字题注。
 - 插图索引每幅图只列图号、中文主图题和页码。正文图题带文献引用的图照常收录，子图标号、子图说明和文献引用编号留在正文图题。用 `\cqufigurecaption{中文主图题}{完整中文图题}{完整英文图题}` 分开写索引短题和正文题注。续图沿用原图号和索引条目。编译后核对 `main.lof` 和实际 PDF，确认图号完整、索引链接指向正文主图。
 - 学位论文和课程论文的正文普通表、长表、续表、伪代码及普通和跨页代码清单，正文和中英文题注统一为五号（`10.5bp`）。伪代码的输入、输出和关键词也用五号。沿用模板的等宽代码字体、行号设置和基线距。编译后核对正文、数据和题注的 PDF 字号。
+- 正文表格默认按[自适应列宽规范](assets/workspace/template/raem_course_paper_latex/README_TABLE_TEMPLATE.md)排版。优先使用模板的 cqutable 或 cqulongtable，给每张表唯一标签。转换时为普通表、全网格表、跨页表分别生成可调整的比例列；网格表保留全部竖线和横线。使用同一物理量和单位的相邻数值列优先等宽，按实际列意校正分组。只要求对齐或指定保留列宽时，先锁定对应表。前置表、附录表单、图组布局表不参与。
+- 通过 compile 或 all 阶段运行 scripts/table_layout.py。按实际模板字体、字号、版心、列间距与竖线测宽，保留数值与单位、模型名称、日期及数学表达式的完整性。按语义预设必要的 \par 或 \mbox，避免孤字、表头碎行及无效留白。试排初始方案和局部调整方案，结合行高、换行、余量和越界情况择优。不得缩小字号、行距或改写内容来适应列宽。
+- 逐项核查 build/table_layout.json 的分组、候选、最终宽度和跳过列表，按 PDF 实际效果检查断行、文字居中、边框及分页。合并单元格、复杂宏和其他未纳入自动试排的表逐表人工复核。跨页长表共用同一列定义，续表表头与列界连续一致。遇到溢出先核对单位、断点、同类列分组，必要时人工设宽并锁定，再编译验证。
+- 正文表格的单元格默认同时水平居中、垂直居中。普通表、网格表、三线表、长表和续表均适用，覆盖所有表头、首列、指标名称、文字说明、数值、公式、合并单元格和多行内容。只有用户明确指定其他对齐方式时才对指定范围例外处理。不得因文字较长、首列为名称或各列宽度不同而自动改为左对齐或右对齐。只调整对齐时，保留原有列宽、边框、字号、行距、题注、表注和分页规则。前置符号表、缩略语表及附录专用表单仍按各自规则排版。
+- 在转换脚本和成稿源文件中逐列落实居中。普通表及长表默认使用自适应 J 列。锁定的等宽表可使用 Y 或 Z 列。指定固定宽度时可使用 `>{\centering\arraybackslash}m{宽度}` 或等效定义。检查自定义列类型、局部对齐命令、`\multicolumn` 和 `\multirow` 覆盖。表格外层的 `\centering` 只控制整表位置。多行文本须逐行水平居中，并将整块文字在行高内垂直居中。在居中的 `m{}` 列中，显式断行宜使用无额外段距的 `\par` 或经核验的等效写法，防止 `\newline` 使非末行偏左。
+- 编译后逐表检查 PDF 的每一列和每一段续表。重点核对首列、长文字、换行表头、合并单元格和短内容与高行相邻的情况。按实际列界和行界对比各行文字的水平中心及整块文字的垂直中心，三线表结合源文件列宽和行高定位。发现偏移、溢出或行距异常时，修正列定义或换行方式，重新编译并复核。在核验报告中记录检查范围及用户指定的例外。
 - 盲审版复核题名页、PDF 属性、正文自引、图表署名和附录。经学校确认的涉密稿使用相应的专用页。操作见[论文部件和身份选项](assets/workspace/template/raem_course_paper_latex/README_THESIS_COMPONENTS.md)。
+
+## 正文图表就近排版与交付核验
+
+- 同页上下相邻的两块独立图表共用一行固定空白（20 bp）。图接图、图接表、表接图和表接表都适用。两侧间距只计一次，页底对齐时不得拉伸或压缩这段空白。跨页时页末和页首不另补这行。同一组图内的分图、续图、表内行、题注和本体仍按各自规则排版。使用模板的相邻间距处理，禁止用空段或手写垂直间距补齐。编译后核对相邻对象的外框，表接图时从表格底线下缘量至下一图的图像框上缘。
+
+- 原文自然段是移动边界。可正常跨页，严禁在段内、跨页的上下半段之间或引出句与其公式之间插入图片、表格、分图或题注。先比对原稿段落，不能用空行、\par、拆句或改文字伪造边界。图表前后各留一个空行，优先放在首次引用段末之后。单图用 figure[H]，组合图用 cqupairedfigure[H]，普通表用 cqutable[H]，跨页表用 cqulongtable。图表都应独立成块。保留原正文、段序、公式、图源、题注、编号与表格数据。
+- 正文每章内部页从版心下缘到最下方可见内容最多留一行，研究生论文为 20 bp。其他格式的 line_bp 按该稿实际正文基线距配置。章末页允许自然留白，单页章按章末页处理。封面、前置页、文献、附录、空白背页、页眉、页脚和规定页边距不计入。按原图编译的最终 PDF 逐页验收，未舍入值超一行须复排。
+- 从正文首次引用基线量到图像框或中文表题上缘。距离等于物理页差加纵向坐标差除以版心高度，每个对象和每排分图均须在 0 至 1.5 页内（含端点）。以图在正文中首次引用时所在的最深标题为界，图及其所有分图、续图与题注只能在该标题及其下级范围内的完整段落之间排放。二级标题 3.1 直属的图可进入 3.1.1 或 3.1.2，不能进入 3.2。三级标题 3.1.1 直属的图必须在下一个同级或更高层级标题之前排完，不得进入 3.1.2。按标题在页内的实际位置判断，后续引用不能改变归属。表格沿用原有同章规则。不得跨章、越过首引、改用后续引用、隔断标题与首段、插在段内或引出句与公式之间。同页相邻独立图表共用固定一行，跨页不补空行。
+- 运行 compile 或 all，实测版心、段界、图幅、表高、题注和首引余量。尝试整段移动、相邻两至三个对象联合移动、同段首引的图表互换，保留同类编号顺序。组合图可把换序与整排重分组合试，每排共用整组首引，末排与唯一总图题同页。每轮按新 PDF 重新计算可用空间。先满足段落完整性、首引和版心，再比较超一行页数和超额行数，最后比较总页数与总余量。
+- 单图只用 2/3 版（medium，120 mm 至不足 140 mm）或全版（full，140–150 mm）。双列半版每幅 60–75 mm，固定间距 6 mm，整排不超过 150 mm 和实际版心，等宽时每幅至多 72 mm。保持原图比例与清晰度。栏宽与图像实宽分开核验，受原稿宽度限制的图在合规栏内按原宽居中。不得缩小栏位、伪造图源宽度、补白、拆图或把单图当半版来填页。
+- 先按完整段落移动图表，再按实测空缺尝试档内放大、缩小或切换合法档位，并将移动与调宽联合试排。
+- 图题样式固定，禁止参与调页。中文、英文各自为连续自然段，按模板栏宽自动折行。单行居中，多行两端对齐、末行居中。图内已有 (a)、(b) 等标号时，说明随主图题连续排印。保留文字、标点、顺序和索引短题。不得按标号拆行、手动断行、逐行居中、局部装箱或改变字号、行距、题宽与图题间距。独立双列分图仍在各自图下排原分图题，保持原模板样式。
+- 必要时用 \looseness=-1 让 TeX 在正常容差内尝试少排一行，复查页首孤字和页尾断行。正文不得插手动换行。优先保持表格原行距。普通表先试安全的列宽组合，再试局部 19、18、17 bp 表内行距，保留字号、数据、表头和边框。不得拉伸正文行距、减小正文字号、改变页边距、插空段、负间距或拆段来达标。
+- 复核 build/float_layout.md 中的图宽核验、float_layout.json、flow_candidates.json、whitespace_review.md。超标时继续检查邻近对象，扩展未测候选，必要时在副本中人工调节并重编译。不得把达到试排预算当作无解。原图重编译后复核目录、索引、图像、正文与段落标记。超一行、段内插图表、跨章、超距或缺引用的稿件保留复核记录，列明具体页码，不标作达标。 详见[试排说明](assets/workspace/template/raem_course_paper_latex/README_FLOAT_LAYOUT.md)。
 
 ## 插图预检与等比例排版
 
-- 结合原稿图题、可见页面及续图识别共用图号的独立图片对象。一个 Word 图片对象即使内部拼有多个画面或带分图标号，也算一张图，保留内部构图、内容和比例，仅等比缩放整张。偶数检查只对独立图片对象生效。对照 figure_layout_preflight.md 核对图组及未匹配图片。单图用 2/3 版 120 至不足 140 mm 或正文全版 140–150 mm，结合 Word 图宽占版心的比例与可读性选宽。图组只用偶数分图并两列排，每幅 60–75 mm，固定 6 mm 间距，整排在实际版心内居中。
+- 结合原稿图题、可见页面及续图识别共用图号的独立图片对象。一个 Word 图片对象即使内部拼有多个画面或带分图标号，也算一张图，保留内部构图、内容和比例，仅等比缩放整张。偶数检查只对独立图片对象生效。对照 figure_layout_preflight.md 核对图组及未匹配图片。单图仅用 2/3 版 120 至不足 140 mm 或正文全版 140–150 mm，结合 Word 图宽占版心的比例与可读性选宽。图组只用偶数分图并两列排，每幅 60–75 mm，固定 6 mm 间距，整排在实际版心内居中。整排含间距不超过 150 mm 及实际版心宽度。150 mm 版心等宽双列时，单幅有效范围为 60–72 mm。
+- 多页组合图按可用版心高度分配完整的左右配对行。先核对 Word 中分图编号、分图题是否为图片外的独立文字。按原顺序试排，计入图片实际高度、分图题换行、行间距、浮动体前后间距和本段实际需要的总图题。优先利用正文下方余量，当前页能再容纳一排时应将该排前移。末排须与其下的完整总图题同页。用户指定分组时按指定方案核验。不得固定首段排数或平均切分，不得以未经允许缩图、压缩字号行距、手动负间距或改变版心来腾出空间。
+- 若分图编号与分图题均为 Word 中单独输入的可编辑文字，跨页后各排保留编号和分图题，首段及中间段省去总图题和预留题注空白。只在最后一排之后排一次完整中英文总图题，图题不加“续”或“continued”。首段用 `\cquPairedFigureStart{中文索引短题}{标签}` 登记图号、唯一索引及跳转目标，续段用 `\cquContinuePairedFigure`，末段用 `\cqufigurecaptionboundary` 和 `\cqufigurecaption`。索引与正文引用指向首个分图所在页。单页组合图、编号嵌在图内的图片和原稿明确规定续图题的其他图组按对应原规则处理。
+- 编译后按每组的首段、中间段、末段核对实际落页、余量、分图顺序、总图题次数、后续图号、索引及引用。对可继续容纳一排的非末页，先尝试把下一整排前移，再重编译检查。确认图号只计一次、索引只有一条且无孤立总图题，核验报告中记录每页的分图范围。详见模板的 [分图跨页示例](assets/workspace/template/raem_course_paper_latex/README_SUBFIGURE_GRID_TEMPLATE.md)。
 - **图片保真是 Word 转 LaTeX 的交付条件。** 直接读取 DOCX 中最高保真图源。优先解析 DrawingML 的 SVG 引用，禁止改用兼容预览、截图、页面渲染或经 Office 降采样的中间件。保留矢量路径、文字、裁切、蒙版和内嵌位图，PNG 保持像素和透明度，JPEG 保留原始编码流。不得重采样、二次有损编码、插值放大或仅改 DPI。原始文件和最终 PDF 都要核验。
 - 单图宽度档位指排版栏位。涉及位图时在栏内等比居中，实际图宽不得超过 Word 原显示宽度。用 \cquFigureSourceWidth 在插图前注册宽度。分图共同缩放不得降低任一分图的有效 PPI。发生冲突请核对原图和可用尺寸，不通过画布填充或压缩来迁就版式。
 - package 和 all 在交付前运行 scripts/image_fidelity.py。核对 build/image_fidelity.md 与 JSON 中的原始像素、有效 PPI、矢量结构和实际落页。按图放大对照 Word 原件，检查小字、细线、色彩、透明度和裁切。发现降质或不能可靠核验时停止打包，回到图源修复后复查。原稿自身清晰度不足时如实列出图号和分辨率。详见[图像保真操作](assets/workspace/template/raem_course_paper_latex/README_SUBFIGURE_GRID_TEMPLATE.md)。
@@ -72,7 +95,7 @@ description: Migrate a Word manuscript to a Chongqing University course paper or
 
 ## 遵循原 LaTeX 模板的版式
 
-- 以原模板已经规定的版式为准。迁移前核对类文件、配置文件与样式中的有效设置，保留标题字号和段前段后距、正文与参考文献行距、版心、页边距、页眉页脚及分页控制。模板专属的校准仅用于其明确规定的对象。只有用户明确要求改变某项版式时，才在生成的工程副本中修改该项，并说明变化。
+- 以原模板已经规定的版式为准。迁移前核对类文件、配置文件与样式中的有效设置，保留标题字号和段前段后距、正文与参考文献行距、版心、页边距、页眉页脚及分页控制。正文图表使用本技能的就近排版规则。模板专属的校准仅用于其明确规定的对象。只有用户明确要求改变某项版式时，才在生成的工程副本中修改该项，并说明变化。
 - 允许内容按模板自然分页。不得为了美观、压缩页数、让某一章或一节排在一页内，或消除跨页后少量余文，缩小标题间距、行距或字号，调整版心，或通过局部负间距、扩大单页版心、手动分页等方式绕过模板设置。按模板排版产生的页数或版面变化应如实说明。
 - 交付前同时检查转换脚本及生成工程的入口、样式和正文，确认原模板的有效参数未被覆盖，并在 PDF 中抽测受影响的版面。发现未经授权的覆盖时，移除覆盖、恢复模板参数，再重新编译复核。
 
@@ -89,7 +112,7 @@ description: Migrate a Word manuscript to a Chongqing University course paper or
 1. Read `AGENTS.md` and `migration_config.yaml`; never overwrite root inputs, `backup/`, or `template/`.
 2. Run `scripts/run_pipeline.py --stage preflight`, inspect `build/document_manifest.json`, then analyze the template commands before conversion.
 3. Run conversion into `output/project/`. Map headings to template structure and preserve unhandled objects as reported review items; do not replace formulas, tables, code, or figures with screenshots.
-   Preserve each figure and table at its Word anchor: traverse paragraphs and table objects in document order, emit a figure at its image/caption anchor and a table at its caption/table anchor, then suppress the consumed Word caption paragraph. Never collect figures or tables and append them at a chapter's end. Render the page before and after every migrated object; a displaced object is a blocking layout defect.
+   Preserve each figure and table at its Word anchor: traverse paragraphs and table objects in document order, emit a figure at its image/caption anchor and a table at its caption/table anchor, then suppress the consumed Word caption paragraph. Never collect figures or tables and append them at a chapter's end. Render the page before and after every migrated object; apply the bounded placement rules above to the actual PDF. A shift within the measured bounds is permitted.
    Preserve Word image cropping semantically, including every DrawingML `a:srcRect`. Treat positive `l/t/r/b` values as inward crop percentages, but treat negative values as outsets or panning values. Never pass an out-of-bounds crop box directly to Pillow `Image.crop()` on an RGB image: Pillow fills the missing region with black, creating top/right black borders that Word does not display. When any computed crop bound lies outside the source canvas, convert to RGBA, create a transparent canvas of the requested extent, paste only the valid source intersection at the corresponding offset, and save as PNG; use a white canvas only when the Word shape explicitly has an opaque white fill. For an already generated LaTeX project, regenerate the affected asset and keep `\includegraphics[...,clip]`; do not hide the defect with `frame`, arbitrary `\hspace`, or guessed trimming that changes Word's framing. Before delivery, audit all nonzero `a:srcRect` values, list every negative value, scan exported image edge pixels for newly introduced solid-black rows or columns, and compare each affected figure or subfigure with the Word rendering.
    Detect both OMML (`m:oMath`) and legacy MathType OLE (`Equation.DSMT4`) equations during preflight. Legacy OLE equations are absent from `paragraph.text`; never skip an empty paragraph containing one. Transcribe every object to editable `equation`/`aligned` or inline `\(...\)` LaTeX at the original anchor, retain the source equation numbering, and make an unmapped equation a blocking conversion error. Render each formula page to verify no equation or inline variable has disappeared.
    Preserve the source equation's visual row structure when transcribing MathType/OMML. Use `gathered[c]` for independently centered rows of a shared-number group and `aligned[c]` for a shared alignment axis, such as the left edge or the equals sign. For a single equality continued across lines, use the centered `equation + aligned[b]` layout in the [formula migration examples](assets/workspace/template/raem_course_paper_latex/PROMPT_WORD_TO_LATEX_MIGRATION.md). Check that the first operator of each continuation line is in the same column as the first equals sign. Use explicit row breaks, preserve punctuation, and typeset compact tuple commas with `\mathord{,}`. Compare the rendered row structure, line breaks, and comma spacing with the Word source. Verify the equation number against the layout rule for its mathematical structure.

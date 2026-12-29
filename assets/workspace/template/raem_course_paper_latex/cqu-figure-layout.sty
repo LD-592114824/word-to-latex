@@ -59,22 +59,33 @@
 \NewDocumentCommand{\cqufigureimage}{m m m}{%
   \begingroup
   \cqu@figureleft=#2\relax
+  % Check the requested column before applying the registered source cap.
+  % Nominal single-image dimensions are exact. Tolerance is for measured pairs.
   \ifstrequal{#1}{medium}{%
-    \cqu@checkfigurebound{\cqu@figureleft}{120mm}{140mm}%
+    \ifdim\cqu@figureleft<120mm
+      \cqu@figureerror{The medium figure range starts at 120mm}%
+    \fi
     \ifdim\cqu@figureleft<140mm\else
       \cqu@figureerror{The medium figure range ends before 140mm}%
     \fi
   }{%
     \ifstrequal{#1}{full}{%
-      \cqu@checkfigurebound{\cqu@figureleft}{140mm}{150mm}%
-    }{\cqu@figureerror{Unknown figure width tier #1}}%
+      \ifdim\cqu@figureleft<140mm
+        \cqu@figureerror{The full figure range starts at 140mm}%
+      \fi
+      \ifdim\cqu@figureleft>150mm
+        \cqu@figureerror{The full figure range ends at 150mm}%
+      \fi
+    }{\cqu@figureerror{Unknown figure width tier #1. Use medium or full}}%
   }%
-  \cqu@checkfigurebound{\cqu@figureleft}{0pt}{\linewidth}%
+  \ifdim\cqu@figureleft>\linewidth
+    \cqu@figureerror{The figure column exceeds the current line width}%
+  \fi
   \centering\cqu@singlegraphic{#3}\par
   \endgroup
 }
 % 每段续图重复同一对列参考宽度。每调用一次 \cqufigurepairrow 生成一对分图。
-\NewDocumentEnvironment{cqupairedfigure}{O{htbp} m m}{%
+\NewDocumentEnvironment{cqupairedfigure}{O{H} m m}{%
   \begin{cqusubfigurefigure}[#1]%
   \cqu@figureleft=#2\relax
   \cqu@figureright=#3\relax
@@ -95,6 +106,14 @@
   \global\cqu@lastminouteredge=\cqu@minouteredge
   \global\cqu@lastmaxouteredge=\cqu@maxouteredge
   \end{cqusubfigurefigure}%
+}
+% 多页组合图若由 Word 文字标注子图编号和分图题，按当前页可用高度分配整排。
+% 首段第一排之前登记图号、唯一索引和引用目标，不排印总图题。
+% 每个续段仍调用 \cquContinuePairedFigure；仅末段末排之后排一次完整双语图题。
+% 详见 README_SUBFIGURE_GRID_TEMPLATE.md。普通单页图和图内自带标号的图沿用原接口。
+\NewDocumentCommand{\cquPairedFigureStart}{m m}{%
+  \captionlistentry{#1}%
+  \label{#2}%
 }
 \NewDocumentCommand{\cquContinuePairedFigure}{}{%
   \ifdim\cqu@pairlastleft=\cqu@figureleft\else

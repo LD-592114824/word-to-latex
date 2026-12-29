@@ -126,6 +126,9 @@ def ole_formula_paragraphs(doc: Document) -> dict[int, int]:
 def table_source(table, index: int, caption: str) -> str:
     rows = [[cite(cell.text.strip()) for cell in row.cells] for row in table.rows]
     columns = max(len(row) for row in rows)
+    from table_layout import initial_columns
+    # The compile stage fits the provisional widths using the real preamble.
+    spec = initial_columns(columns)
     caption = caption_text(caption)
     if len(rows) > 20:
         header_row = rows[0]
@@ -137,13 +140,13 @@ def table_source(table, index: int, caption: str) -> str:
         body = "\n".join(
             " & ".join(row + [""] * (columns - len(row))) + r" \\" for row in body_rows
         )
-        column_spec = f"*{{{columns}}}{{Z{{{columns}}}}}"
+        column_spec = spec
         return (
             r"\begin{cqulongtable}{tab:auto-%d}{%s}{Migrated Word Table}{%s}{%s}" "\n%s\n"
             r"\end{cqulongtable}"
         ) % (index + 1, tex(caption), column_spec, header, body)
 
-    spec = "".join("Y" for _ in range(columns))
+
     header = " & ".join(rows[0] + [""] * (columns - len(rows[0]))) + r" \\"
     body = "\n".join(
         " & ".join(row + [""] * (columns - len(row))) + r" \\" for row in rows[1:]
@@ -155,9 +158,9 @@ def table_source(table, index: int, caption: str) -> str:
         r"\begin{cqutable}" "\n"
         r"\cqubicaption{%s}{Migrated Word Table}" "\n"
         r"\label{tab:auto-%d}" "\n"
-        r"\begin{tabularx}{\linewidth}{%s}" "\n"
+        r"\begin{tabular}{%s}" "\n"
         r"\toprule" "\n%s\n" r"\bottomrule" "\n"
-        r"\end{tabularx}" "\n" r"\end{cqutable}"
+        r"\end{tabular}" "\n" r"\end{cqutable}"
     ) % (tex(caption), index + 1, spec, table_rows)
 
 
@@ -171,7 +174,7 @@ def figure_source(index: int, figure: dict) -> str:
     images = [output_name(record) for record in segment["assets"]]
     if layout["kind"] == "pair":
         out = [
-            r"\begin{cqupairedfigure}[htbp]"
+            r"\begin{cqupairedfigure}[H]"
             f"{{{layout['left_mm']:.6f}mm}}{{{layout['right_mm']:.6f}mm}}"
         ]
         for row, height in enumerate(layout["heights_mm"]):
@@ -189,7 +192,7 @@ def figure_source(index: int, figure: dict) -> str:
         end = r"\end{cqupairedfigure}"
     else:
         from image_fidelity import width_limit
-        out = [r"\begin{figure}[htbp]", width_limit(segment["assets"][0], images[0]),
+        out = [r"\begin{figure}[H]% cqu-auto", width_limit(segment["assets"][0], images[0]),
                r"\cqufigureimage" + f"{{{layout['kind']}}}{{{layout['width_mm']:.6f}mm}}{{{images[0]}}}"]
         end = r"\end{figure}"
     out.extend((
@@ -287,6 +290,28 @@ def convert(root: Path, reference_layout: bool = False, profile: PaperProfile | 
             (i for i in range(len(doc.tables)) if i not in appendix['tables']))
     }
 
+    # Record Word caption positions before moving to template floats. Link only
+    # exact, unambiguous, chapter-qualified numbers; never invent a reference.
+    import json
+    from collections import defaultdict
+    anchor_rows = []
+    by_number = defaultdict(list)
+    for kind, items in (('fig', figure_at_caption), ('tab', table_at_caption)):
+        for pos, item in items.items():
+            ident = item[0] if kind == 'fig' else item
+            key = f"{kind}:auto-{ident+1}"
+            match = re.match(r'^\s*([图表])\s*(\d+(?:\.\d+)+)(?![\d.])', paragraphs[pos].text)
+            number = ''.join(match.groups()) if match else ''
+            if number:by_number[number].append(key)
+            anchor_rows.append(dict(key=key,caption_paragraph=pos,number=number,ref_paragraphs=[]))
+    anchor_by_key={row['key']:row for row in anchor_rows}
+    def linked_body(raw,paragraph_index):
+        def repl(m):
+            keys=by_number.get(m[1]+m[3],[])
+            if len(keys)!=1:return m[0]
+            anchor_by_key[keys[0]]['ref_paragraphs'].append(paragraph_index)
+            return m[1]+m[2]+r'\ref{'+keys[0]+'}'
+        return re.sub(r'([图表])([ \t]*)(\d+(?:\.\d+)+)(?![\d.])',repl,cite(raw))
     blocks = bodies(appendix, paragraphs, root/"input", profile.blind_review, tex)
     if profile.blind_review and appendix["parts"]:
         print("双盲稿按要求省略整个附录。原稿附录部件已在预检中记录。")
@@ -365,7 +390,7 @@ def convert(root: Path, reference_layout: bool = False, profile: PaperProfile | 
         if current is None or raw in (title, "摘要") or raw.startswith("关键词"):
             skipped += 1
             continue
-        blocks[current].append(cite(raw))
+        blocks[current].append(linked_body(raw, paragraph_index))
     flush_code_lines()
 
     chapters = tuple(key for key in blocks if isinstance(key, int))
@@ -385,6 +410,8 @@ def convert(root: Path, reference_layout: bool = False, profile: PaperProfile | 
         (project / "figures" / filename).write_bytes(original.read_bytes())
 
 
+    (root / "build/float_word_anchors.json").write_text(
+        json.dumps(sorted(anchor_rows,key=lambda x:x["caption_paragraph"]),ensure_ascii=False,indent=2),encoding="utf8")
     (root / "build/conversion_report.md").write_text(
         f"# Conversion report\n\nTitle: {title}\n\nFormat: {profile.kind}. "
         f"Degree: {profile.degree or 'not applicable'}.\n\nChapters: {len(chapters)}. "

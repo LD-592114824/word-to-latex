@@ -100,13 +100,16 @@
 % Y 列因此同时具备等宽、水平居中、垂直居中的效果。
 \renewcommand{\tabularxcolumn}[1]{m{#1}}
 \newcolumntype{Y}{>{\centering\arraybackslash}X}
+% 自适应列 J{万分比}{全表竖线数}。各列比例之和为 10000。
+% 扣除全部竖线之后分配行宽，再分别扣除左右内边距。
+\newcolumntype{J}[2]{>{\centering\arraybackslash}m{\dimexpr(\linewidth-#2\arrayrulewidth)*#1/10000-2\tabcolsep\relax}}
 
 %=========================================================
 % 论文表格命令模板化封装
 %=========================================================
 % 目标效果：
 %   1. 三线表总宽度与正文行宽一致；
-%   2. 使用 tabularx 的 Y 列实现多列等宽、单元格内容居中；
+%   2. 默认试排 J 比例列，Y 列保留等宽入口，均水平与垂直居中；
 %   3. 表格中西文字体优先 Times New Roman，缺失时回退到
 %      TeX Gyre Termes X，再缺失时回退到 TeX Gyre Termes；
 %   4. 表题和表内文字统一为五号，单行数据行使用模板的统一基线距；
@@ -148,8 +151,13 @@
 }
 
 
-\newenvironment{cqutable}{%
-    \begin{table}[htbp]
+% Inside a regular cqutable only. Preserve caption and body settings.
+\newcommand{\cquTablePitch}[1]{%
+  \ifdim#1<17bp \PackageError{cquthesis}{Table pitch below 17bp}{}\fi
+  \ifdim#1>20bp \PackageError{cquthesis}{Table pitch above 20bp}{}\fi
+  \setlength{\cquunifiedbaselineskip}{#1}\cqutablesetup}
+\newenvironment{cqutable}[1][H]{%
+    \begin{table}[#1]
     \centering
     \cqutablesetup
 }{%
@@ -197,8 +205,9 @@
 %   2. 表格过长时自动跨页；
 %   3. 跨页后自动显示“续表 表号 中文题名 / Continued Table 表号 English Title”；
 %   4. 跨页后自动重复表头；
-%   5. 仍沿用 \cqutablesetup、等宽居中列、booktabs 三线表风格。
+%   5. 仍沿用 \cqutablesetup、居中比例列、booktabs 三线表风格。
 %
+% 自适应列格式示例：J{4000}{0}J{3000}{0}J{3000}{0}。各续页共用同一组宽度。
 % 等宽列格式：*{列数}{Z{列数}}
 % 例如 6 列等宽居中：*{6}{Z{6}}
 %
@@ -276,7 +285,7 @@
 %   - 若需要局部调整宽度，可使用可选参数：
 %       \cqusubfigpair[0.46\linewidth][0.95\linewidth]{...}{...}{...}{...}{...}{...}
 %       \cqusubfigsingle[0.46\linewidth][0.95\linewidth]{...}{...}{...}
-\NewDocumentEnvironment{cqusubfigurefigure}{O{htbp}}{%
+\NewDocumentEnvironment{cqusubfigurefigure}{O{H}}{%
     \begin{figure}[#1]
     \centering
     \let\cquOriginalFigureBicaption\bicaption
@@ -432,7 +441,9 @@
 \DeclareBiCaptionSeparator{cqufigure}{\cqufigurecaptionboundary}
 \captionsetup{labelformat=cqu,labelsep=cqu,font=cqu,justification=centerlast,singlelinecheck=true}
 % 图题、表题与对象之间不再叠加 caption 默认距离；实际行高由题注自身 20 pt 基线距控制。
-\captionsetup[figure]{font=cqufigure,parbox=cqufiguretop,bi-separator=cqufigure,position=bottom,aboveskip=0bp,belowskip=0bp}
+% 固定图题：中英文各一段，按版心自动折行，多行两端对齐、末行居中。
+% 分项标号与图题同行接排。不得为消除页底余量改变图题格式。
+\captionsetup[figure]{justification=centerlast,singlelinecheck=true,font=cqufigure,parbox=cqufiguretop,bi-separator=cqufigure,position=bottom,aboveskip=0bp,belowskip=0bp}
 \captionsetup[table]{font=cqutable,labelformat=cqutable,position=top,aboveskip=0bp,belowskip=0bp}
 \captionsetup[longtable]{font=cqutable,labelformat=cqutable,position=top,aboveskip=0bp,belowskip=0bp}
 % 子图题注同样采用五号字、20 pt 基线距；图片与 (a)(b) 标题之间不额外叠加默认 skip。
@@ -441,15 +452,33 @@
 \renewcommand{\thesubfigure}{(\alph{subfigure})}
 \renewcommand{\thesubtable}{(\alph{subtable})}
 % 中文插图索引只接收第一个参数中的主图题，图号和页码由 caption 生成。
+\ExplSyntaxOn
+\cs_new_protected:Npn \cquCheckFigureTitle #1
+  {
+    \clist_map_inline:nn
+      { \\,\newline,\linebreak,\break,\par,\vspace,\hfill,\centering,\raggedright,
+        \raggedleft,\captionsetup,\fontsize,\linespread,\looseness,\arraystretch }
+      {
+        \tl_if_in:nnT {#1} {##1}
+          { \PackageError{cquthesis}{Figure~caption~format~is~fixed}
+            {Use~continuous~Chinese~and~English~captions~with~automatic~wrapping.} }
+      }
+  }
+\ExplSyntaxOff
 \NewDocumentCommand{\cqufigurecaption}{m +m o +m}{%
+  \cquCheckFigureTitle{#1}\cquCheckFigureTitle{#2}\cquCheckFigureTitle{#4}%
+  \IfValueT{#3}{\cquCheckFigureTitle{#3}}%
   \IfNoValueTF{#3}
     {\bicaption[{#1}]{#2}{#4}}
     {\bicaption[{#1}]{#2}[{#3}]{#4}}}
 % 浮动体整体（图片/表格及其各级 caption）与前后正文之间保留模板原有的约 20 bp 空白；
 % 图片内部与各级 caption 之间仍由 caption/subcaption 参数控制，不再叠加额外空白。
 \setlength{\textfloatsep}{20bp plus 2bp minus 2bp}
-\setlength{\intextsep}{20bp plus 2bp minus 2bp}
-\setlength{\floatsep}{20bp plus 2bp minus 2bp}
+% One fixed line between consecutive independent floats.
+\newlength{\cquAdjacentFloatSep}
+\setlength{\cquAdjacentFloatSep}{20bp}
+\setlength{\intextsep}{\cquAdjacentFloatSep}
+\setlength{\floatsep}{\cquAdjacentFloatSep}
 
 % 代码清单 caption 复刻当前普通表题（以表 3.1 为视觉基准）：
 % 由于 listings/captionof 的双行 caption 在不同字号基线距下容易把英文题名
@@ -617,6 +646,28 @@
 % 如某处连续图、表、算法或代码清单导致空白过大，可局部使用
 % \cquDisableAutoFloatBarrier 关闭，之后用 \cquEnableAutoFloatBarrier 恢复。
 \usepackage{flafter}   % 禁止浮动体出现在其源码之前
+% Paragraph limits, recorded at actual shipout. Ignore boxed captions and table cells.
+\RequirePackage{float}
+\makeatletter
+\newcount\cqu@parserial
+\newif\ifcqu@tracepar
+\newcommand{\cqu@parmark}[1]{%
+  \ifcqu@tracepar\ifinner\else\ifnum\currentgrouptype=4\else
+    \special{pdf:dest (cqupara.\the\cqu@parserial.#1) [@thispage /XYZ @xpos @ypos null]}%
+  \fi\fi\fi}
+\AddToHook{cmd/mainmatter/after}{\global\cqu@tracepartrue}
+\AddToHook{cmd/backmatter/before}{\global\cqu@traceparfalse}
+\AddToHook{env/figure/begin}{\cqu@traceparfalse}
+\AddToHook{env/table/begin}{\cqu@traceparfalse}
+\AddToHook{env/cquequation/before}{\par}
+\AddToHook{env/cquequation/begin}{\cqu@traceparfalse}
+\AddToHook{env/cquequation*/begin}{\cqu@traceparfalse}
+\AddToHook{para/begin}{\ifcqu@tracepar\ifinner\else\ifnum\currentgrouptype=4\else
+  \global\advance\cqu@parserial by 1\relax\cqu@parmark{b}\fi\fi\fi}
+\AddToHook{para/end}{\cqu@parmark{e}}
+% Coalesce adjacent [H] edge skips. Standalone figures keep intextsep.
+\patchcmd{\float@endH}{\vskip\intextsep}{\ifdim\lastskip=\intextsep\nointerlineskip\fi\addvspace{\intextsep}}{}{\PackageError{cquthesis}{Unsupported float@endH}{Check the float package}}
+\makeatother
 \usepackage{placeins}  % 提供 \FloatBarrier
 \usepackage{etoolbox}  % 提供环境前后钩子
 
@@ -624,6 +675,11 @@
 \cquAutoFloatBarriertrue
 \newcommand{\cquEnableAutoFloatBarrier}{\cquAutoFloatBarriertrue}
 \newcommand{\cquDisableAutoFloatBarrier}{\cquAutoFloatBarrierfalse}
+% Limit barrier suppression to the requested float. Restore inherited state.
+\newcommand{\cquNearStart}{\begingroup\cquDisableAutoFloatBarrier}
+\newcommand{\cquNearEnd}{\endgroup}
+\newcommand{\cquNearBoundary}{\par\FloatBarrier}
+\newenvironment{cqunearfloat}{\cquNearStart}{\cquNearEnd}
 \newcommand{\cquFloatBarrier}{\ifcquAutoFloatBarrier\par\FloatBarrier\fi}
 
 % 图、表浮动体

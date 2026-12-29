@@ -62,7 +62,7 @@ def exe(name):
         if candidate and Path(candidate).is_file() and os.access(candidate, os.X_OK):
             return str(candidate)
     raise RuntimeError(f"找不到 {name}；请安装 TeX Live/TinyTeX，或设置 {name.upper()} 为可执行文件的完整路径。")
-def compile_project(project, build):
+def compile_project(project, build, config=None):
     project=Path(project); build=Path(build); build.mkdir(parents=True,exist_ok=True)
     validate_project(project)
     prepare_front_print_pages(project)
@@ -74,6 +74,11 @@ def compile_project(project, build):
         if not local_fonts.exists() and (runtime/"ctexopts.cfg").is_file():
             shutil.copy2(runtime/"ctexopts.cfg", local_fonts)
         environment["TEXINPUTS"] = "."+os.pathsep+str(runtime)+"//"+os.pathsep+environment.get("TEXINPUTS", "")
+    # Run once before the cross-reference passes, including prepared projects.
+    style=project/'cquthesis.sty'
+    if style.is_file() and r'\newcolumntype{J}' in style.read_text(encoding='utf-8-sig'):
+        from table_layout import optimize
+        optimize(project,build,engine=engine,env=environment,apply=True)
     latex=[engine,"-halt-on-error","-interaction=nonstopmode","-file-line-error","main.tex"]
     results=[]
     def run(command):
@@ -99,6 +104,17 @@ def compile_project(project, build):
                             if not run(latex) or PRINT_RERUN not in results[-1]["output"]:
                                 break
     (build/"compile.log").write_text("\n\n".join(x["output"] for x in results),encoding="utf-8")
-    validation=inspect(project/"main.log",build); return results,validation
+    validation=inspect(project/"main.log",build)
+    if results and not results[-1]['returncode'] and not validation['blocking']:
+        from float_layout import optimize as optimize_flow
+        flow=optimize_flow(project,build,engine,environment,config)
+        validation=inspect(project/"main.log",build)
+        if (flow['issues'] or flow['over_pages']) and flow['mode']!='audit':
+            validation['blocking']=True
+            validation['float_issues']=flow['issues']+['页底余量超过一行，PDF 页 '+str(n) for n in flow['over_pages']]
+            (build/'latex_validation.json').write_text(json.dumps(validation,ensure_ascii=False,indent=2),encoding='utf8')
+            with (build/'latex_validation.md').open('a',encoding='utf8') as stream:
+                stream.write("\n图表排版未通过。参见 float_layout.md\n")
+    return results,validation
 if __name__=="__main__":
     r,v=compile_project(sys.argv[1],Path(sys.argv[2])); print(r[-1]["returncode"] if r else 1); raise SystemExit(0 if r and r[-1]["returncode"]==0 and not v["blocking"] else 1)

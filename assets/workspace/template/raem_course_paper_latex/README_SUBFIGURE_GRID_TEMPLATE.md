@@ -6,6 +6,10 @@
 
 只按一个尺寸等比缩放。保留原图资源和 Word 已定义的裁切、方向、分图次序。改变原图宽高比、另行裁切或填充以规避约束，需要作者明确同意。奇数分图、比例或参数冲突、整组无法满足版式时，列图号、原始分图数和具体约束，要求作者重新构图。单个 Word 图片对象即使内部已经拼有多个画面或标有 (a)、(b)，也作为一张单图，保持其内部构图和比例，只缩放整体。偶数检查只统计共用图号且能独立排版的图片对象，续图合计。使用 Word 页面和图题交叉核对图组、浮动对象和续图。
 
+## 图题固定样式
+
+图题样式固定，禁止参与调页。中文、英文各自为连续自然段，按模板栏宽自动折行。单行居中，多行两端对齐、末行居中。图内已有 (a)、(b) 等标号时，说明随主图题连续排印。保留文字、标点、顺序和索引短题。不得按标号拆行、手动断行、逐行居中、局部装箱或改变字号、行距、题宽与图题间距。独立双列分图仍在各自图下排原分图题，保持原模板样式。
+
 ## 图片保真
 
 宽度档位用于选择栏位。含有位图的单图如果比最小栏宽窄，保留 Word 原图宽度，原样居中，无需增补白边。配对图仍需保持等高和列边缘一致。每个独立图源用以下方式登记实际显示宽度，例如原图宽 93 mm。
@@ -21,20 +25,53 @@
 预检生成 figure_layout_preflight.json 和 figure_layout_preflight.md。生成论文使用下列接口，按原稿选定图宽、两列参考宽度、每排共同高度和原有分图题。两列参考宽度取各列最窄和最宽值的中点。编译按实际图宽放置图片，记录各列内外边缘的位置，比较全组最大和最小位置。资料来源可在总图题或图例下独立排一行。插图索引只用中文主图题。
 
 ~~~latex
-\begin{figure}[htbp]
+\begin{figure}[H]
 \cqufigureimage{medium}{132mm}{model.pdf}
 \cqufigurecaption{模型框图}{模型框图}{Model diagram}
 \label{fig:model}
 \end{figure}
 
 % 以下示例需要宽高比分别为 72:40 和 60:40 的两张源图。
-\begin{cqupairedfigure}[htbp]{72mm}{60mm}
+\begin{cqupairedfigure}[H]{72mm}{60mm}
 \cqufigurepairrow{40mm}{left.png}{(a) 左分图}{right.png}{(b) 右分图}
+\cqufigurecaptionboundary
 \cqufigurecaption{对比结果}{对比结果}{Comparison results}
 \label{fig:comparison}
 \end{cqupairedfigure}
 ~~~
 
-多行在同一个 cqupairedfigure 中再写一行 cqufigurepairrow。分页时按完整行断开，续段复用同一对列参考宽度，在环境开头使用 \cquContinuePairedFigure，沿用总图号和连续的分图标号。分图题末行到中文总图题首行、中文总图题末行到英文总图题首行，沿用模板统一基线距。
+## 跨页组合图的分组和总图题
+
+同一段内每调用一次 `\cqufigurepairrow` 排一整行。每段是一个独立的 `cqupairedfigure` 环境。模板不会拆开同一个环境内的多行，转换时须依照实测页面余量确定每段的行数。
+
+1. 先查看 Word 原页及 XML。区分图片之外能选中的编号、分图题与图中已有的标号。先按实际图幅、题注和版心试排，保持分图次序、列宽、比例和 6 mm 列距。
+2. 按从前往后的顺序，计算或试编译每一页能放下的最大完整行数。计入图片高度、分图题实际行数、行间距、图文间距及该页应排的总图题。正文之后放得下一整排时优先接排，剩余空间不足一排再换页。若最后一排和双语总图题不能一起放下，把这一整排和总图题一起放到下一页。用户指定分组时按指定方案复核。禁止写死统一分组、压缩文字或擅自缩图。经授权可在规定区间内等比微调，保留原稿可读性和源图质量。等宽双列在 150 mm 版心内的实际范围是每幅 60–72 mm。每排距整组首次引用须在 0 至 1.5 页之间，禁止打断原文自然段。
+3. **编号和分图题都是 Word 单独输入的文字**时，首段和中间段只排图和各自的分图题。首段第一行前调用一次 `\cquPairedFigureStart{中文索引短题}{标签}`，登记图号、索引与引用目标，不生成可见的总图题。所有续段复用同一对参考宽度，并以 `\cquContinuePairedFigure` 开头。仅末段在最后一排之后排一次完整中英文总图题，使用原图号，省去“续”与“continued”。不要再加第二个 `\label`。单页图沿用上面的常规写法。对图内自带标号的图像保持原有编排，不拆图、不覆盖图中文字。
+4. 编译至页码稳定。逐页核对能否再容纳下一整排、分图标号连续性、子图说明、正文引用、总图题位置和后续图号。最后一排分图题末行到中文总图题首行、中文总图题末行到英文总图题首行均保持模板统一基线距。核对 `main.lof` 仅有一条主图索引且链接指向首段所在页。
+
+下例假定五对原图的宽高比均为 72∶55，试排结果为前三排、后两排。示例中的排数不作为其他图组的默认值。使用 `[H]` 时加载 `float` 宏包。
+
+~~~latex
+\begin{cqupairedfigure}[H]{72mm}{72mm}
+\cquPairedFigureStart{试验与预测对比}{fig:test-comparison}
+\cqufigurepairrow{55mm}{a.pdf}{(a) 工况一位移曲线}{b.pdf}{(b) 工况一速度曲线}
+\cqufigurepairrow{55mm}{c.pdf}{(c) 工况二位移曲线}{d.pdf}{(d) 工况二速度曲线}
+\cqufigurepairrow{55mm}{e.pdf}{(e) 工况三位移曲线}{f.pdf}{(f) 工况三速度曲线}
+\end{cqupairedfigure}
+\begin{cqupairedfigure}[H]{72mm}{72mm}
+\cquContinuePairedFigure
+\cqufigurepairrow{55mm}{g.pdf}{(g) 工况四位移曲线}{h.pdf}{(h) 工况四速度曲线}
+\cqufigurepairrow{55mm}{i.pdf}{(i) 工况五位移曲线}{j.pdf}{(j) 工况五速度曲线}
+\cqufigurecaptionboundary
+\cqufigurecaption{试验与预测对比}{试验与预测对比}{Comparison of measurements and predictions}
+\end{cqupairedfigure}
+~~~
 
 仅需复核 PDF 时，可在导言区明确启用 \cquEnableFigureReviewDraft，为未通过的组保留原图并用 \cqufigureredesignnote{原图号}{原因} 标识。正式工程应消除待重构标记。旧稿的 cqusubfigpair 等命令用于兼容，当前转换使用带约束的接口。
+### 与全章分页联动
+
+按完整左右配对行试排，每排均按同一整组的首次引用验收。分别记录行号、物理页与距首引页数。单列标题、嵌入式标号、手工指定分组等特殊结构按原稿人工处理或锁定。相邻标准续图保持同一宽度与唯一总图题。正文非章末页尾最多一行，按最终 PDF 核验，超出须复排。详见 README_FLOAT_LAYOUT.md。
+
+动态试排也只使用上述两档单图栏宽。120 mm 归 medium，140 mm 归 full，150 mm 为全版上限。单图禁止使用双列半版的宽度。先调节完整段落间的排放位置，再在许可范围内等比调整。复核 float_layout.md 中的档位、栏宽、登记上限和实测图宽。每排距同组首引均须不超过 1.5 页。
+
+每排分图及最终题注均应在首次引用处的标题及其下级范围内，不能越过后续同级或上级标题。跨页不等于跨节，须按实际标题位置判断。
