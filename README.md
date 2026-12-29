@@ -95,6 +95,7 @@
 
 运行 `compile` 或 `all` 时，脚本根据编译后的 PDF 在完整自然段之间试排图表，并在模板允许的范围内调整图宽和表格列宽。默认按以下规则验收。
 
+- 默认开启跨页联动。遇到页底超一行时，脚本会回看同章前几页，联合移动图表和等比调整图宽，整组编译验证。缺少可靠段落锚点时保留局部试排。原图全文复验通过才回写。
 - 各类插图先按原档试排，必要时依次启用 5%、10% 的等比图宽例外。以原档边界和 Word 登记宽度为基准，例外不叠加。版心和双列 6 mm 间距保持固定。
 - 禁止通过调整字距减少留白。试排时固定正文及其自然断行，取消自动增减正文行数的候选。保留模板两端对齐。若仍有超限页，交付复核稿并列明页码和余量。
 - 每幅图、每排分图和每张表都应在首次引用之后 1.5 页内。图限于首引所在的最深标题及其下级范围，表格限于同章。
@@ -103,7 +104,7 @@
 
 在工作副本中查看 `build/float_layout.md` 和 `build/whitespace_review.md`。如有超限页，按[图表排版与复核说明](assets/workspace/template/raem_course_paper_latex/README_FLOAT_LAYOUT.md)继续调整并重新编译。达到试排次数上限不能证明无解。
 
-在 `assets/workspace` 下安装依赖后，可执行 `python -B scripts/test_layout_search.py` 运行回归测试，无需提供论文原稿。
+在 `assets/workspace` 下安装依赖后，可执行 `python -B scripts/test_layout_search.py` 运行回归测试。执行 `python -B scripts/test_linked_layout.py` 可检查联动配置、图宽边界和跨页段落。安装 XeLaTeX 及模板字体后，后一条命令还会新建临时工程，用模板自带的插图编译四图一表样稿并复核成稿，无需提供论文原稿。
 
 ## 在 Codex 中安装
 

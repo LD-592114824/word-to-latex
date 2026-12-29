@@ -19,7 +19,7 @@ def digest(x):
 
 def policy_id(p,cfg):
     lock=p/'table-layout.json'
-    return digest(json.dumps([cfg,"fixed-prose-figure-flex-v4",digest(Path(__file__).read_bytes()),digest(lock.read_bytes()) if lock.is_file() else None],
+    return digest(json.dumps([cfg,"linked-pages-v5",digest(Path(__file__).read_bytes()),digest(Path(__file__).with_name('linked_layout.py').read_bytes()),digest(lock.read_bytes()) if lock.is_file() else None],
                             sort_keys=True,ensure_ascii=False).encode())
 
 
@@ -243,29 +243,8 @@ def figure_owners(text,env,labels):
 
 def propose(text,objects,cfg,tables,env,labels,focus,report=None,trace=None):
     if any(k in text for k in (r'\cquNearStart',r'\cquDisableAutoFloatBarrier',r'\begin{verbatim}',r'\begin{lstlisting}',r'\begin{minted}')):return []
-    blocks=pieces(text)
-    units=blocks[::2]
-    ref={};meta={};edits=[]
-    for i,unit in enumerate(units):
-        clean=re.sub(r'(?<!\\)%[^\n]*','',unit.strip())
-        if not env.search(clean):
-            for x in REF.finditer(clean):ref.setdefault(x[1],i)
-            continue
-        ms=list(env.finditer(clean))
-        if not ms or env.sub('',clean).strip():continue
-        m=ms[0]
-        if m[1] not in ('figure','cqutable','table',PAIR):continue
-        if len(ms)>1 and (m[1]!=PAIR or not all(v[1]==PAIR and CONT in v[3] for v in ms[1:])):continue
-        if re.search(r'\\(?:footnote|input|include|verb|write|ContinuedFloat|FloatBarrier)\b',clean):continue
-        label=labels.search(m[3])
-        if not label:continue
-        key=next(filter(None,label.groups()))
-        if key not in objects or key in cfg.get('locked',[]):continue
-        if any(v[2] not in (None,'[H]','[htbp]','[ht]','[!htbp]') for v in ms):continue
-        if m[2]=='[H]' and not (cfg.get('allow_legacy_h') or '% cqu-auto' in unit.splitlines()[0] or key.startswith(('fig:auto-','tab:auto-'))):continue
-        if m[1]!=PAIR and env.fullmatch(unit.strip()) is None:continue
-        if m[1]==PAIR and (not unit.strip().startswith(OPEN) or not unit.strip().endswith(END)):continue
-        meta[i]=(key,objects[key]['type'])
+    blocks,units,ref,meta=eligible(text,objects,cfg,env,labels)
+    edits=[]
     adaptive=bool(report and report.get('paragraphs'))
     def cost(key):
         item=objects[key]
@@ -569,7 +548,8 @@ def run(p,build,engine,environment,cfg,api):
                         chapter_objects={o['key']:o for o in current['objects'] if o['file']==key}
                         bad=[msg for msg in current['issues'] if key in msg or any(msg.startswith(k+' ') for k in chapter_objects)]
                         if not near and not bad:break
-                        plans=propose(base,chapter_objects,local,tables,api.ENV,api.LABEL,near,current,flow_trace[key])
+                        plans=linked_candidates(base,chapter_objects,local,api.ENV,api.LABEL,current,flow_trace[key]) if near else []
+                        plans+=propose(base,chapter_objects,local,tables,api.ENV,api.LABEL,near,current,flow_trace[key])
                         improved=False
                         for name,text in plans:
                             sig=digest(text.encode())
@@ -656,3 +636,45 @@ def review(report):
         else:reason='已比较生成的候选，先按超标页数和超额行数、再按全文页数选优，保留此处预警。'
         rows.append(dict(page=a,file=file,tested=len(measured),valid=valid,reason=reason))
     return rows
+
+
+def eligible(text,objects,cfg,env,labels):
+    blocks=pieces(text)
+    units=blocks[::2]
+    ref={};meta={}
+    for i,unit in enumerate(units):
+        clean=re.sub(r'(?<!\\)%[^\n]*','',unit.strip())
+        if not env.search(clean):
+            for x in REF.finditer(clean):ref.setdefault(x[1],i)
+            continue
+        ms=list(env.finditer(clean))
+        if not ms or env.sub('',clean).strip():continue
+        m=ms[0]
+        if m[1] not in ('figure','cqutable','table',PAIR):continue
+        if len(ms)>1 and (m[1]!=PAIR or not all(v[1]==PAIR and CONT in v[3] for v in ms[1:])):continue
+        if re.search(r'\\(?:footnote|input|include|verb|write|ContinuedFloat|FloatBarrier)\b',clean):continue
+        label=labels.search(m[3])
+        if not label:continue
+        key=next(filter(None,label.groups()))
+        if key not in objects or key in cfg.get('locked',[]):continue
+        if any(v[2] not in (None,'[H]','[htbp]','[ht]','[!htbp]') for v in ms):continue
+        if m[2]=='[H]' and not (cfg.get('allow_legacy_h') or '% cqu-auto' in unit.splitlines()[0] or key.startswith(('fig:auto-','tab:auto-'))):continue
+        if m[1]!=PAIR and env.fullmatch(unit.strip()) is None:continue
+        if m[1]==PAIR and (not unit.strip().startswith(OPEN) or not unit.strip().endswith(END)):continue
+        meta[i]=(key,objects[key]['type'])
+    return blocks,units,ref,meta
+
+
+def linked_candidates(text,objects,cfg,env,labels,report,trace=None):
+    if not cfg.get('linked_pages',True) or any(k in text for k in
+            (r'\cquNearStart',r'\cquDisableAutoFloatBarrier',r'\begin{verbatim}',r'\begin{lstlisting}',r'\begin{minted}')):
+        return []
+    import linked_layout as linked
+    import sys
+    ls=sys.modules[__name__]
+    _,_,_,meta=eligible(text,objects,cfg,env,labels)
+    m=linked.measure(text,objects,meta,cfg,report,ls)
+    if not m:
+        if trace is not None:trace.append(dict(method='linked',flex=cfg.get('_flex',0),skipped='缺少可靠的连续段落或图表尺寸，沿用局部试排'))
+        return []
+    return [(name,t) for name,t in linked.plan(m,cfg,ls,trace) if t!=text and not figure_owners(t,env,labels)]

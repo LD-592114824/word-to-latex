@@ -16,6 +16,10 @@ layout_policy:
   allow_table_pitch: true
   # No fixed paragraph cap when PDF anchors are available.
   fallback_paragraphs: 3
+  # 同章多页联合移动与等比调宽，每个分页状态保留 1 至 32 种排法。
+  linked_pages: true
+  linked_beam: 6
+  # 联动与局部候选共享每章每一级的实测预算。
   max_trials_per_chapter: 24
   # Keep aspect ratio, source pixels and text area bounds.
   allow_resize: true

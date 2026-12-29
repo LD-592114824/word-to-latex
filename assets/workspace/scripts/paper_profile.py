@@ -287,6 +287,7 @@ def make_project(root: Path, profile: PaperProfile, title_tex: str = '',
     shutil.copy2(root / 'scripts/table_layout.py', project / 'tools')
     shutil.copy2(root / 'scripts/float_layout.py', project / 'tools')
     shutil.copy2(root / 'scripts/layout_search.py', project / 'tools')
+    shutil.copy2(root / 'scripts/linked_layout.py', project / 'tools')
 
     refs = root / 'input/references.bib'
     if refs.is_file():

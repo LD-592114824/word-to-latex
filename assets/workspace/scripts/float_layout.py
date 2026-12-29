@@ -440,6 +440,10 @@ def options(p, config=None):
     cfg.setdefault('max_flex_percent',10)
     if type(cfg['max_flex_percent']) is not int or cfg['max_flex_percent'] not in (0,5,10):
         raise ValueError('max_flex_percent 应为 0、5 或 10')
+    cfg.setdefault('linked_pages',True)
+    cfg.setdefault('linked_beam',6)
+    if type(cfg['linked_beam']) is not int or not 1<=cfg['linked_beam']<=32:
+        raise ValueError('linked_beam 应为 1 至 32 的整数')
     cfg.setdefault('allow_resize',True)
     cfg.setdefault('figure_scope','subtree')
     if cfg['figure_scope']!='subtree':raise ValueError('figure_scope 须为 subtree')
@@ -449,7 +453,7 @@ def options(p, config=None):
     if cfg['min_width_mm']>150:raise ValueError('单图最小栏宽不能超过 150 mm')
     cfg.setdefault('allow_table_pitch',True)
     if not 0<float(cfg.get('max_pages',1.5))<=1.5:raise ValueError('max_pages 应在 0 至 1.5 之间')
-    for name in ('allow_legacy_h','allow_resize','allow_cross_section','allow_table_pitch'):
+    for name in ('linked_pages','allow_legacy_h','allow_resize','allow_cross_section','allow_table_pitch'):
         if name in cfg and not isinstance(cfg[name],bool):raise ValueError(name+' 必须是布尔值')
     return cfg
 
